@@ -62,6 +62,8 @@ int Pipeline::run()
         // 1. 영상 읽기 (VIN-01)
         const auto t_start = Clock::now();
         if (!source.next(data)) break;
+        // 카메라 시간은 일시정지 중에도 흐르므로, 멈춘 시간이 미착용 지속 시간에 더해지지 않게 뺌
+        if (source.isCamera()) data.timestamp_sec -= window.pausedSeconds();
         const auto t_read = Clock::now();
 
         // 2. 전처리 (VIN-02, VIN-03)
