@@ -66,20 +66,22 @@ void testConstantVelocity()
     check(!kf.invalid(), "constant velocity: state stays valid");
 }
 
-void testInvalid()
+void testShrinking()
 {
-    // 넓이가 빠르게 줄어드는 박스: 예측만 계속하면 s가 0 이하가 됨
+    // 넓이가 빠르게 줄어드는 박스: 보정이 없으면 예측만 계속할 때 s가 0 이하가 됨
+    // SORT 원본처럼 s + vs <= 0이면 vs를 0으로 두므로 넓이가 0 이하로 가지 않아야 함
     KalmanBoxTracker kf(cv::Rect2f(0, 0, 100, 100));
     for (float size : { 80.0f, 60.0f, 40.0f, 20.0f }) {
         kf.predict();
         kf.update(cv::Rect2f(0, 0, size, size));
     }
-    bool became_invalid = false;
-    for (int k = 0; k < 10 && !became_invalid; ++k) {
-        kf.predict();
-        became_invalid = kf.invalid();
+    bool stayed_valid = true;
+    cv::Rect2f p;
+    for (int k = 0; k < 30 && stayed_valid; ++k) {
+        p = kf.predict();
+        stayed_valid = !kf.invalid() && p.width > 0.0f && p.height > 0.0f;
     }
-    check(became_invalid, "shrinking box: s <= 0 marks the tracker invalid");
+    check(stayed_valid, "shrinking box: area velocity is clamped, tracker stays valid");
 }
 
 }  // namespace 끝
@@ -88,7 +90,7 @@ int main()
 {
     testConversion();
     testConstantVelocity();
-    testInvalid();
+    testShrinking();
     std::cout << (g_failed == 0 ? "\nALL PASSED\n" : "\nFAILED: " + std::to_string(g_failed) + "\n");
     return g_failed == 0 ? 0 : 1;
 }

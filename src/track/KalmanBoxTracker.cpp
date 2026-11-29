@@ -46,6 +46,11 @@ KalmanBoxTracker::KalmanBoxTracker(const cv::Rect2f& box)
 
 cv::Rect2f KalmanBoxTracker::predict()
 {
+    // SORT 원본과 같이 예측 넓이(s + vs)가 0 이하가 되면 넓이 속도 vs를 0으로 둠
+    // (없으면 줄어드는 박스가 몇 프레임 만에 invalid가 되어 트랙이 바로 삭제됨)
+    cv::Mat& x = kf_.statePost;
+    if (x.at<double>(2) + x.at<double>(6) <= 0.0) x.at<double>(6) = 0.0;
+
     // OpenCV의 predict()는 예측값을 statePost에도 복사하므로 box()가 예측 박스를 돌려줌
     kf_.predict();
     checkState();
