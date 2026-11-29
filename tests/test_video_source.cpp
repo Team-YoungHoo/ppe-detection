@@ -2,7 +2,8 @@
 //
 // 사용법:
 //   test_video_source.exe --info "<영상>"   실제 영상을 읽어 fps와 프레임 수를 출력
-//   영상을 열 수 없으면 종료 코드 2
+//   test_video_source.exe --camera <번호>   카메라를 5초 동안 읽어 실제 fps와 시간 기록을 확인
+//   영상이나 카메라를 열 수 없으면 종료 코드 2
 
 #include "io/VideoSource.h"
 
@@ -125,6 +126,58 @@ void testKeptFrame(const std::string& path)
         "a kept frame is not overwritten by next()");
 }
 
+void testCameraIndex()
+{
+    int index = -1;
+    check(VideoSource::parseCameraIndex("0", index) && index == 0, "camera index: \"0\" is camera 0");
+    check(VideoSource::parseCameraIndex("12", index) && index == 12, "camera index: \"12\" is camera 12");
+
+    index = 7;
+    bool rejected = true;
+    for (const char* input : { "", "-1", "0.mp4", "video0.mp4", " 0", "1 ", "C:/videos/0", "99999999999" }) {
+        rejected = rejected && !VideoSource::parseCameraIndex(input, index);
+    }
+    check(rejected && index == 7, "camera index: everything else is a file path");
+}
+
+void testBadCamera(const std::string& path)
+{
+    VideoSource source;
+    FrameData f{};
+    check(!source.open("99"), "missing camera: open() returns false");
+    check(!source.isCamera() && !source.next(f), "missing camera: next() returns false");
+    check(source.open(path) && !source.isCamera() && source.next(f) && f.frame_idx == 0 && f.timestamp_sec == 0.0,
+        "missing camera: a file can be opened afterwards");
+}
+
+int camera(const std::string& number)
+{
+    int index = 0;
+    if (!VideoSource::parseCameraIndex(number, index)) {
+        std::cerr << "[ERROR] Not a camera number: " << number << "\n";
+        return 2;
+    }
+    VideoSource source;
+    if (!source.open(number)) return 2;
+
+    const double kSeconds = 5.0;
+    FrameData f{};
+    int count = 0;
+    double last_time = -1.0;
+    bool order_ok = true;
+    while (last_time < kSeconds && source.next(f)) {
+        order_ok = order_ok && f.frame_idx == count && f.timestamp_sec > last_time;
+        last_time = f.timestamp_sec;
+        ++count;
+    }
+    std::cout << "[INFO] fps (reported by camera, 0 = unknown): " << source.fps() << "\n"
+        << "[INFO] fps (measured): " << (last_time > 0.0 ? (count - 1) / last_time : 0.0) << "\n"
+        << "[INFO] frames: " << count << ", last frame time: " << last_time << " s\n";
+    check(last_time >= kSeconds, "camera: read for 5 seconds");
+    check(order_ok, "camera: frame_idx counts from 0 and time always increases");
+    return g_failed == 0 ? 0 : 1;
+}
+
 int info(const std::string& path)
 {
     VideoSource source;
@@ -151,6 +204,9 @@ int main(int argc, char** argv)
     if (argc >= 3 && std::string(argv[1]) == "--info") {
         return info(argv[2]);
     }
+    if (argc >= 3 && std::string(argv[1]) == "--camera") {
+        return camera(argv[2]);
+    }
 
     const auto dir = std::filesystem::temp_directory_path();
     const std::string path = (dir / "ppe_test_video_source.avi").string();
@@ -164,6 +220,8 @@ int main(int argc, char** argv)
     testStartFrame(path);
     testFrameSkip(path);
     testKeptFrame(path);
+    testCameraIndex();
+    testBadCamera(path);
 
     std::error_code ec;
     std::filesystem::remove(path, ec);
