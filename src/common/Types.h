@@ -26,3 +26,8 @@ struct AlertEvent {
     double time_sec;
     float ratio;
 };
+
+// 판단 모듈이 화면 모듈에 넘기는 트랙별 상태 (JDG-06 -> UI-02)
+enum class JudgeState { OK, SUSPECT, VIOLATION, UNKNOWN };
+
+struct TrackJudge { int track_id; JudgeState helmet; JudgeState vest; };
