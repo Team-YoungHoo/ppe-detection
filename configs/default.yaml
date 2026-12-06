@@ -44,6 +44,11 @@ compare:
   target_fps: 10        # NFR-02. 원래 기준은 C++ 전체 파이프라인 FPS(EVL-02)이며, 여기서는 Python 처리 시간으로 잠정 판단
   output: runs/compare  # 비교 표(compare.csv, compare.md) 위치 (git 제외)
 
+ui:
+  # 관리자 모니터링 화면 (UI-02~04). 기본값은 src/ui/Renderer.h의 RenderOptions와 같습니다.
+  font_scale: 0.6                  # 작업자 "ID n" 글자 크기
+  color_unknown: [160, 160, 160]   # 착용 상태를 모를 때 박스 색 (BGR, 회색). UI-02 전까지 모든 작업자 박스에 씁니다
+
 track:
   # 작업자 추적 (TRK-01~04, SORT 방식). 기본값은 src/track/Tracker.h의 TrackerOptions와 같습니다.
   start_id: 1          # 첫 추적 ID. 1씩 늘리며 지운 ID는 다시 쓰지 않습니다

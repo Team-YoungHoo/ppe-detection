@@ -17,6 +17,7 @@ add_library(ppe_core STATIC
   src/track/Tracker.cpp
   src/ui/DebugDraw.cpp
   src/ui/MonitorWindow.cpp
+  src/ui/Renderer.cpp
 )
 target_include_directories(ppe_core PUBLIC src)
 target_link_libraries(ppe_core PUBLIC ${OpenCV_LIBS})
@@ -56,6 +57,9 @@ add_test(NAME detector_nms COMMAND test_detector_nms)
 add_executable(test_debug_draw tests/test_debug_draw.cpp)
 target_link_libraries(test_debug_draw PRIVATE ppe_core)
 add_test(NAME debug_draw COMMAND test_debug_draw)
+add_executable(test_renderer tests/test_renderer.cpp)
+target_link_libraries(test_renderer PRIVATE ppe_core)
+add_test(NAME renderer COMMAND test_renderer)
 add_executable(test_hungarian tests/test_hungarian.cpp)
 target_link_libraries(test_hungarian PRIVATE ppe_core)
 add_test(NAME hungarian COMMAND test_hungarian)
@@ -74,6 +78,7 @@ if(MSVC)
   foreach(t ppe_core safety_app test_video_source test_letterbox test_monitor_window test_pipeline test_model_meta test_detector_load test_detector_decode test_detector_filter test_detector_nms test_debug_draw test_hungarian test_kalman_box_tracker test_tracker test_detector_compare)
     target_compile_options(${t} PRIVATE /utf-8)
   endforeach()
+  target_compile_options(test_renderer PRIVATE /utf-8)
 endif()
 
 # DET-05 ONNX Runtime 엔진 (선택)
