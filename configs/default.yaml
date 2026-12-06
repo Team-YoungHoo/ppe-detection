@@ -47,7 +47,9 @@ compare:
 ui:
   # 관리자 모니터링 화면 (UI-02~04). 기본값은 src/ui/Renderer.h의 RenderOptions와 같습니다.
   font_scale: 0.6                  # 작업자 "ID n" 글자 크기
-  color_unknown: [160, 160, 160]   # 착용 상태를 모를 때 박스 색 (BGR, 회색). UI-02 전까지 모든 작업자 박스에 씁니다
+  color_ok: [0, 200, 0]            # 안전모·조끼 모두 착용(OK)인 작업자 박스 색 (BGR, 초록)
+  color_violation: [0, 0, 255]     # 안전모·조끼 중 하나라도 미착용 경고(VIOLATION)인 작업자 박스 색 (BGR, 빨강)
+  color_unknown: [160, 160, 160]   # 그 외(미착용 의심 SUSPECT, 판단 불가 UNKNOWN, 확정 전 TENTATIVE) 작업자 박스 색 (BGR, 회색)
 
 track:
   # 작업자 추적 (TRK-01~04, SORT 방식). 기본값은 src/track/Tracker.h의 TrackerOptions와 같습니다.

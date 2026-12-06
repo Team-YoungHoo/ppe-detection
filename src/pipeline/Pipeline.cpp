@@ -161,8 +161,9 @@ int Pipeline::run()
         const auto t_track = Clock::now();
 
         // 6. 착용 판단 (JDG-03~06). 탐지기가 없으면 판단할 근거가 없으므로 건너뜀
+        JudgeOutput judged;
         if (options_.detector != nullptr) {
-            const JudgeOutput judged = judge.update(tracks, detections, data.frame.size(),
+            judged = judge.update(tracks, detections, data.frame.size(),
                 data.frame_idx, data.timestamp_sec);
             for (const AlertEvent& alert : judged.alerts) {
                 std::cout << "[ALERT] #" << alert.event_id << " ID " << alert.track_id << " no-" << alert.item
@@ -176,11 +177,11 @@ int Pipeline::run()
         // 7. 경고 자리
 
         // 8. 화면 출력 (UI-01). 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
-        //    작업자 박스와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
+        //    작업자 박스(착용 상태 색, UI-02)와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
         cv::Mat shown = data.frame;
         if (options_.display && options_.detector != nullptr) {
             if (options_.debug_draw) shown = drawDetections(data.frame, detections, options_.detector->classNames());
-            shown = drawWorkers(shown, tracks, options_.render);
+            shown = drawWorkers(shown, tracks, judged.tracks, options_.render);
         }
         const bool keep_running = window.show(shown);
         const auto t_display = Clock::now();

@@ -1,4 +1,4 @@
-// UI-04 단위 테스트 (src/ui/Renderer)
+// UI-02, UI-04 단위 테스트 (src/ui/Renderer)
 //
 // 사용법:
 //   test_renderer   코드로 만든 프레임과 가짜 트랙으로 전체 검사 (모델 파일 불필요)
@@ -18,7 +18,9 @@ namespace {
 int g_failed = 0;
 
 const cv::Vec3b kBackground(30, 30, 30);
-const cv::Vec3b kGray(160, 160, 160);  // RenderOptions 기본 color_unknown
+const cv::Vec3b kGray(160, 160, 160);   // RenderOptions 기본 color_unknown
+const cv::Vec3b kGreen(0, 200, 0);      // RenderOptions 기본 color_ok
+const cv::Vec3b kRed(0, 0, 255);        // RenderOptions 기본 color_violation
 
 void check(bool ok, const std::string& name)
 {
@@ -114,6 +116,38 @@ void testLabelPosition()
     check(large.width > above.width && large.height > above.height, "position: font_scale makes the label bigger");
 }
 
+cv::Vec3b toPixel(const cv::Scalar& color)
+{
+    return cv::Vec3b(static_cast<uchar>(color[0]), static_cast<uchar>(color[1]), static_cast<uchar>(color[2]));
+}
+
+void testColorRule()
+{
+    const RenderOptions options;
+    using S = JudgeState;
+    const auto color = [&options](S helmet, S vest) { return toPixel(workerColor(helmet, vest, options)); };
+
+    check(color(S::OK, S::OK) == kGreen, "color: OK + OK -> green");
+    check(color(S::OK, S::SUSPECT) == kGray && color(S::SUSPECT, S::OK) == kGray
+        && color(S::SUSPECT, S::SUSPECT) == kGray, "color: SUSPECT -> gray (not red yet, not green)");
+
+    bool red = true;
+    for (S other : { S::OK, S::SUSPECT, S::VIOLATION, S::UNKNOWN }) {
+        red = red && color(S::VIOLATION, other) == kRed && color(other, S::VIOLATION) == kRed;
+    }
+    check(red, "color: any VIOLATION -> red (even with UNKNOWN)");
+
+    check(color(S::OK, S::UNKNOWN) == kGray && color(S::UNKNOWN, S::OK) == kGray,
+        "color: one item UNKNOWN -> gray");
+    check(color(S::SUSPECT, S::UNKNOWN) == kGray && color(S::UNKNOWN, S::UNKNOWN) == kGray,
+        "color: UNKNOWN without VIOLATION -> gray");
+
+    // 색 설정(ui.color_*)을 따름
+    RenderOptions custom;
+    custom.color_ok = cv::Scalar(1, 2, 3);
+    check(toPixel(workerColor(S::OK, S::OK, custom)) == cv::Vec3b(1, 2, 3), "color: uses ui.color_ok setting");
+}
+
 void testOnlyConfirmed()
 {
     const cv::Mat frame = blankFrame();
@@ -125,7 +159,7 @@ void testOnlyConfirmed()
         track(2, TrackState::TENTATIVE, 120, 60, 60, 120),
         track(3, TrackState::LOST, 220, 60, 60, 120),
     };
-    const cv::Mat view = drawWorkers(frame, tracks, options);
+    const cv::Mat view = drawWorkers(frame, tracks, {}, options);
 
     check(sameImage(frame, original), "draw: input frame is not changed");
     check(view.size() == frame.size() && view.type() == frame.type(), "draw: same size and type");
@@ -133,11 +167,43 @@ void testOnlyConfirmed()
     const cv::Rect label1 = workerLabelRect(tracks[0].box, workerLabel(1), frame.size(), options);
     check(labelDrawn(view, label1, kGray), "draw: CONFIRMED -> ID label drawn");
     check(changedPixels(view, cv::Rect(20, 60, 61, 121)) > 0, "draw: CONFIRMED -> box drawn");
-    check(view.at<cv::Vec3b>(60 + 20, 20) == kGray, "draw: box uses the unknown color (gray)");
+    check(view.at<cv::Vec3b>(60 + 20, 20) == kGray, "draw: no judge result -> gray box");
 
-    // TENTATIVE·LOST 자리(박스와 글자 자리 모두)는 그대로
-    check(changedPixels(view, cv::Rect(115, 30, 70, 160)) == 0, "draw: TENTATIVE -> nothing drawn");
+    // TENTATIVE: 회색 박스만, 박스 위 글자 자리는 그대로
+    check(view.at<cv::Vec3b>(60 + 20, 120) == kGray, "draw: TENTATIVE -> gray box");
+    check(changedPixels(view, cv::Rect(115, 30, 70, 28)) == 0, "draw: TENTATIVE -> no ID label");
+    // LOST: 박스와 글자 자리 모두 그대로
     check(changedPixels(view, cv::Rect(215, 30, 70, 160)) == 0, "draw: LOST -> nothing drawn");
+}
+
+void testJudgeColors()
+{
+    const cv::Mat frame = blankFrame();
+    const RenderOptions options;
+
+    const std::vector<TrackState> tracks = {
+        track(1, TrackState::CONFIRMED, 20, 60, 60, 120),
+        track(2, TrackState::CONFIRMED, 120, 60, 60, 120),
+        track(3, TrackState::CONFIRMED, 220, 60, 60, 120),
+        track(4, TrackState::TENTATIVE, 20, 200, 40, 30),
+    };
+    // 순서가 트랙과 달라도 track_id로 짝을 찾음. 4번(TENTATIVE)에 결과가 있어도 회색
+    const std::vector<TrackJudge> judges = {
+        { 3, JudgeState::OK, JudgeState::UNKNOWN },
+        { 1, JudgeState::OK, JudgeState::OK },
+        { 2, JudgeState::VIOLATION, JudgeState::OK },
+        { 4, JudgeState::OK, JudgeState::OK },
+    };
+    const cv::Mat view = drawWorkers(frame, tracks, judges, options);
+
+    check(view.at<cv::Vec3b>(60 + 20, 20) == kGreen, "judge: OK + OK -> green box");
+    check(view.at<cv::Vec3b>(60 + 20, 120) == kRed, "judge: helmet VIOLATION -> red box");
+    check(view.at<cv::Vec3b>(60 + 20, 220) == kGray, "judge: vest UNKNOWN -> gray box");
+    check(view.at<cv::Vec3b>(200 + 10, 20) == kGray, "judge: TENTATIVE stays gray");
+
+    // ID 글자 배경도 박스와 같은 색
+    const cv::Rect label2 = workerLabelRect(tracks[1].box, workerLabel(2), frame.size(), options);
+    check(labelDrawn(view, label2, kRed), "judge: ID label uses the box color");
 }
 
 void testEdgeCases()
@@ -146,8 +212,8 @@ void testEdgeCases()
     const RenderOptions options;
 
     // 박스가 없거나 프레임이 비어 있음
-    check(sameImage(drawWorkers(frame, {}, options), frame), "edge: no tracks -> same image");
-    check(drawWorkers(cv::Mat(), { track(1, TrackState::CONFIRMED, 10, 10, 50, 50) }, options).empty(),
+    check(sameImage(drawWorkers(frame, {}, {}, options), frame), "edge: no tracks -> same image");
+    check(drawWorkers(cv::Mat(), { track(1, TrackState::CONFIRMED, 10, 10, 50, 50) }, {}, options).empty(),
         "edge: empty frame -> empty result");
 
     // 완전히 화면 밖이거나 NaN인 박스는 그리지 않음
@@ -158,16 +224,16 @@ void testEdgeCases()
         track(3, TrackState::CONFIRMED, 50, 300, 100, 100),
         track(4, TrackState::CONFIRMED, nan, 50, 100, 100),
     };
-    check(sameImage(drawWorkers(frame, outside, options), frame), "edge: boxes fully outside or NaN -> nothing drawn");
+    check(sameImage(drawWorkers(frame, outside, {}, options), frame), "edge: boxes fully outside or NaN -> nothing drawn");
 
     // 화면 위 끝에 붙은 박스: 글자가 박스 안쪽에 그려짐
     const TrackState top = track(5, TrackState::CONFIRMED, 100, 0, 80, 150);
-    const cv::Mat view = drawWorkers(frame, { top }, options);
+    const cv::Mat view = drawWorkers(frame, { top }, {}, options);
     const cv::Rect label = workerLabelRect(top.box, workerLabel(5), frame.size(), options);
     check(label.y == 0 && labelDrawn(view, label, kGray), "edge: box at the top edge -> label drawn inside");
 
     // 화면보다 큰 박스도 문제없이 그림
-    const cv::Mat big = drawWorkers(frame, { track(6, TrackState::CONFIRMED, -50, -50, 500, 400) }, options);
+    const cv::Mat big = drawWorkers(frame, { track(6, TrackState::CONFIRMED, -50, -50, 500, 400) }, {}, options);
     check(!sameImage(big, frame), "edge: box bigger than the screen -> drawn without error");
 }
 
@@ -177,7 +243,9 @@ int main()
 {
     testLabelText();
     testLabelPosition();
+    testColorRule();
     testOnlyConfirmed();
+    testJudgeColors();
     testEdgeCases();
 
     std::cout << (g_failed == 0 ? "[INFO] All tests passed\n" : "[INFO] Some tests failed\n");

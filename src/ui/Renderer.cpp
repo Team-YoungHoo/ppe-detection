@@ -21,6 +21,13 @@ cv::Scalar textColorOn(const cv::Scalar& background)
 
 }  // namespace 끝
 
+cv::Scalar workerColor(JudgeState helmet, JudgeState vest, const RenderOptions& options)
+{
+    if (helmet == JudgeState::VIOLATION || vest == JudgeState::VIOLATION) return options.color_violation;
+    if (helmet == JudgeState::OK && vest == JudgeState::OK) return options.color_ok;
+    return options.color_unknown;
+}
+
 std::string workerLabel(int track_id)
 {
     return "ID " + std::to_string(track_id);
@@ -44,7 +51,8 @@ cv::Rect workerLabelRect(const cv::Rect2f& box, const std::string& label, const 
     return cv::Rect(left, y, w, h);
 }
 
-cv::Mat drawWorkers(const cv::Mat& frame, const std::vector<TrackState>& tracks, const RenderOptions& options)
+cv::Mat drawWorkers(const cv::Mat& frame, const std::vector<TrackState>& tracks,
+    const std::vector<TrackJudge>& judges, const RenderOptions& options)
 {
     cv::Mat view = frame.clone();
     if (view.empty()) return view;
@@ -57,7 +65,7 @@ cv::Mat drawWorkers(const cv::Mat& frame, const std::vector<TrackState>& tracks,
     std::vector<Label> labels;
 
     for (const TrackState& t : tracks) {
-        if (t.state != TrackState::CONFIRMED) continue;
+        if (t.state == TrackState::LOST) continue;
 
         const float right = t.box.x + t.box.width;
         const float bottom = t.box.y + t.box.height;
@@ -72,9 +80,16 @@ cv::Mat drawWorkers(const cv::Mat& frame, const std::vector<TrackState>& tracks,
         const cv::Point p2(std::clamp(static_cast<int>(std::lround(right)), 0, max_x),
             std::clamp(static_cast<int>(std::lround(bottom)), 0, max_y));
 
-        const cv::Scalar color = options.color_unknown;  // UI-02가 연결되면 착용 상태 색으로 바꿈
+        // 판단 결과가 없는 트랙(TENTATIVE 포함)은 회색
+        cv::Scalar color = options.color_unknown;
+        const auto judged = std::find_if(judges.begin(), judges.end(),
+            [&t](const TrackJudge& j) { return j.track_id == t.id; });
+        if (t.state == TrackState::CONFIRMED && judged != judges.end()) {
+            color = workerColor(judged->helmet, judged->vest, options);
+        }
         cv::rectangle(view, p1, p2, color, kBoxThickness);
 
+        if (t.state != TrackState::CONFIRMED) continue;  // TENTATIVE는 ID를 쓰지 않음
         const std::string text = workerLabel(t.id);
         labels.push_back({ text, workerLabelRect(t.box, text, view.size(), options), color });
     }
