@@ -6,6 +6,7 @@
 #include "judge/ViolationJudge.h"
 #include "preprocess/Letterbox.h"
 #include "ui/DebugDraw.h"
+#include "ui/AlertPanel.h"
 #include "ui/MonitorWindow.h"
 #include "ui/Renderer.h"
 
@@ -182,6 +183,8 @@ int Pipeline::run()
         if (options_.display && options_.detector != nullptr) {
             if (options_.debug_draw) shown = drawDetections(data.frame, detections, options_.detector->classNames());
             shown = drawWorkers(shown, tracks, judged.tracks, options_.render);
+            // 경고 목록 (UI-03). 경고 모듈(AlertManager)이 연결되면 그 경고 기록(history)으로 바꿈
+            shown = drawAlertPanel(shown, alerts_, options_.render);
         }
         const bool keep_running = window.show(shown);
         const auto t_display = Clock::now();

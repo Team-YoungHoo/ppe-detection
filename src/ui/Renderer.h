@@ -23,10 +23,14 @@
 
 // 설정값 (configs/default.yaml의 ui: 섹션과 같은 기본값)
 struct RenderOptions {
-    double font_scale = 0.6;                               // ui.font_scale
+    double font_scale = 0.6;                               // ui.font_scale (ID 글자, 경고 목록 글자)
     cv::Scalar color_ok = cv::Scalar(0, 200, 0);           // ui.color_ok (BGR, 초록)
     cv::Scalar color_violation = cv::Scalar(0, 0, 255);    // ui.color_violation (BGR, 빨강)
     cv::Scalar color_unknown = cv::Scalar(160, 160, 160);  // ui.color_unknown (BGR, 회색)
+    int panel_w = 320;                                     // ui.panel_w (UI-03 경고 목록 패널 폭, px)
+    int max_rows = 10;                                     // ui.max_rows (UI-03 경고 목록 줄 수)
+    cv::Scalar color_alert_helmet = cv::Scalar(255, 0, 255);  // ui.color_alert_helmet (BGR, 핑크. no-helmet 탐지 박스와 같음)
+    cv::Scalar color_alert_vest = cv::Scalar(255, 170, 0);   // ui.color_alert_vest (BGR, 밝은 파랑. no-vest 탐지 박스와 같음)
 };
 
 // 안전모·조끼 판단 상태로 박스 색을 고름 (규칙은 파일 맨 위 UI-02)
