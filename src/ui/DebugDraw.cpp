@@ -59,7 +59,7 @@ bool debugColor(int class_id, cv::Scalar& color)
         cv::Scalar(255, 0, 0),      // helmet 파랑
         cv::Scalar(0, 165, 255),    // vest 주황
         cv::Scalar(255, 0, 255),    // no-helmet 자홍
-        cv::Scalar(128, 0, 128),    // no-vest 보라
+        cv::Scalar(255, 170, 0),    // no-vest 밝은 파랑 (helmet 파랑과 구분되게 밝게)
     };
     if (class_id < 0 || class_id >= static_cast<int>(std::size(kColors))) return false;
     color = kColors[class_id];
