@@ -3,6 +3,7 @@
 #include "common/Types.h"
 #include "detect/IDetector.h"
 #include "io/VideoSource.h"
+#include "judge/ViolationJudge.h"
 #include "preprocess/Letterbox.h"
 #include "ui/DebugDraw.h"
 #include "ui/MonitorWindow.h"
@@ -21,6 +22,7 @@ using Clock = std::chrono::steady_clock;
 const int kExitOk = 0;
 const int kExitUnknownError = 1;
 const int kExitVideoError = 2;
+const int kExitConfigError = 4;
 
 const int kPersonClassId = 0;  // classes.txt 첫 줄 (순서 변경 금지)
 
@@ -38,6 +40,22 @@ double medianMs(std::vector<double>& values)
     return *mid;
 }
 
+// 트랙 한 줄: 이번 프레임 판단(LOST면 빈칸)과 누적 상태
+void writeJudgeLog(std::ofstream& log, const FrameData& data, const JudgeOutput& judged)
+{
+    static const char* kWear[] = { "WEARING", "NOT_WEARING", "UNKNOWN" };
+    static const char* kState[] = { "OK", "SUSPECT", "VIOLATION", "UNKNOWN" };
+    for (const TrackJudge& t : judged.tracks) {
+        const auto r = std::find_if(judged.frame.begin(), judged.frame.end(),
+            [&t](const WearResult& w) { return w.track_id == t.track_id; });
+        const bool found = r != judged.frame.end();
+        log << data.frame_idx << ',' << data.timestamp_sec << ',' << t.track_id << ','
+            << (found ? kWear[static_cast<int>(r->helmet)] : "") << ','
+            << (found ? kWear[static_cast<int>(r->vest)] : "") << ','
+            << kState[static_cast<int>(t.helmet)] << ',' << kState[static_cast<int>(t.vest)] << '\n';
+    }
+}
+
 }  // namespace 끝
 
 Pipeline::Pipeline(const PipelineOptions& options) : options_(options)
@@ -50,6 +68,13 @@ int Pipeline::run()
     failed_ = 0;
     created_tracks_ = 0;
     confirmed_tracks_ = 0;
+    alerts_.clear();
+
+    std::string judge_error;
+    if (!options_.judge.validate(judge_error)) {
+        std::cerr << "[ERROR] " << judge_error << "\n";
+        return kExitConfigError;
+    }
 
     VideoSource source;
     if (!source.open(options_.input)) return kExitVideoError;
@@ -65,7 +90,15 @@ int Pipeline::run()
         else std::cerr << "[WARN] Cannot open track log: " << options_.track_log << "\n";
     }
 
-    std::vector<double> read_ms, preprocess_ms, detect_ms, track_ms, display_ms;
+    ViolationJudge judge(options_.judge);
+    std::ofstream judge_log;
+    if (!options_.judge_log.empty()) {
+        judge_log.open(options_.judge_log);
+        if (judge_log) judge_log << "frame,time_sec,id,helmet,vest,helmet_state,vest_state\n";
+        else std::cerr << "[WARN] Cannot open judge log: " << options_.judge_log << "\n";
+    }
+
+    std::vector<double> read_ms, preprocess_ms, detect_ms, track_ms, judge_ms, display_ms;
     FrameData data{};
     int consecutive_fail = 0;
     int exit_code = kExitOk;
@@ -101,13 +134,14 @@ int Pipeline::run()
                     exit_code = kExitUnknownError;
                     break;
                 }
+                judge.skipFrame(data.timestamp_sec);
                 continue;
             }
         }
         const auto t_detect = Clock::now();
 
         // 4. 탐지 결과 분류: 추적에는 person(class_id 0) 박스만 넘김
-        //    착용 판단(JDG)용 helmet·vest 분류는 해당 이슈에서 채움
+        //    장비 박스는 착용 판단(JDG-03, 04)이 클래스별로 골라 씀
         std::vector<Detection> persons;
         for (const Detection& d : detections) {
             if (d.class_id == kPersonClassId) persons.push_back(d);
@@ -125,7 +159,19 @@ int Pipeline::run()
         }
         const auto t_track = Clock::now();
 
-        // 6. 착용 판단 자리
+        // 6. 착용 판단 (JDG-03~06). 탐지기가 없으면 판단할 근거가 없으므로 건너뜀
+        if (options_.detector != nullptr) {
+            const JudgeOutput judged = judge.update(tracks, detections, data.frame.size(),
+                data.frame_idx, data.timestamp_sec);
+            for (const AlertEvent& alert : judged.alerts) {
+                std::cout << "[ALERT] #" << alert.event_id << " ID " << alert.track_id << " no-" << alert.item
+                    << " at " << alert.time_sec << " s (ratio " << alert.ratio << ")\n";
+                alerts_.push_back(alert);
+            }
+            if (judge_log) writeJudgeLog(judge_log, data, judged);
+        }
+        const auto t_judge = Clock::now();
+
         // 7. 경고 자리
 
         // 8. 화면 출력 (UI-01). 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
@@ -142,7 +188,8 @@ int Pipeline::run()
         preprocess_ms.push_back(elapsedMs(t_read, t_preprocess));
         detect_ms.push_back(elapsedMs(t_preprocess, t_detect));
         track_ms.push_back(elapsedMs(t_detect, t_track));
-        display_ms.push_back(elapsedMs(t_track, t_display));
+        judge_ms.push_back(elapsedMs(t_track, t_judge));
+        display_ms.push_back(elapsedMs(t_judge, t_display));
         ++processed_;
 
         if (!keep_running) break;
@@ -158,11 +205,13 @@ int Pipeline::run()
     std::cout << "[INFO] Processed frames: " << processed_ << "\n"
         << "[INFO] Failed frames: " << failed_ << "\n"
         << "[INFO] Tracks: created " << created_tracks_ << ", confirmed " << confirmed_tracks_ << "\n"
+        << "[INFO] Alerts: " << alerts_.size() << "\n"
         << "[INFO] Average FPS: " << (total_sec > 0.0 ? processed_ / total_sec : 0.0) << "\n"
         << "[INFO] Stage time (median ms): read " << medianMs(read_ms)
         << ", preprocess " << medianMs(preprocess_ms)
         << ", detect " << medianMs(detect_ms)
         << ", track " << medianMs(track_ms)
+        << ", judge " << medianMs(judge_ms)
         << ", display " << medianMs(display_ms) << "\n";
     return exit_code;
 }

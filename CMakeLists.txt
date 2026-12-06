@@ -6,10 +6,19 @@ find_package(OpenCV REQUIRED)
 # 모듈 코드 (main.cpp를 뺀 나머지)
 # safety_app과 테스트가 같이 씀
 add_library(ppe_core STATIC
+  src/alert/AlertManager.cpp
+  src/alert/CaptureWriter.cpp
+  src/alert/EventLogger.cpp
   src/config/ModelMeta.cpp
   src/detect/Detector.cpp
   src/detect/OpenCvDnnDetector.cpp
   src/io/VideoSource.cpp
+  src/judge/Accumulator.cpp
+  src/judge/JudgeOptions.cpp
+  src/judge/Regions.cpp
+  src/judge/ViolationFsm.cpp
+  src/judge/ViolationJudge.cpp
+  src/judge/WearJudge.cpp
   src/pipeline/Pipeline.cpp
   src/preprocess/Letterbox.cpp
   src/track/Hungarian.cpp
@@ -65,13 +74,22 @@ add_test(NAME kalman_box_tracker COMMAND test_kalman_box_tracker)
 add_executable(test_tracker tests/test_tracker.cpp)
 target_link_libraries(test_tracker PRIVATE ppe_core)
 add_test(NAME tracker COMMAND test_tracker)
+add_executable(test_wear_judge tests/test_wear_judge.cpp)
+target_link_libraries(test_wear_judge PRIVATE ppe_core)
+add_test(NAME wear_judge COMMAND test_wear_judge)
+add_executable(test_violation_judge tests/test_violation_judge.cpp)
+target_link_libraries(test_violation_judge PRIVATE ppe_core)
+add_test(NAME violation_judge COMMAND test_violation_judge)
+add_executable(test_alert tests/test_alert.cpp)
+target_link_libraries(test_alert PRIVATE ppe_core)
+add_test(NAME alert COMMAND test_alert)
 # 실제 모델과 이미지가 필요한 비교·속도 측정 도구라 add_test에는 넣지 않음
 add_executable(test_detector_compare tests/test_detector_compare.cpp)
 target_link_libraries(test_detector_compare PRIVATE ppe_core)
 
 # MSVC가 소스 파일을 UTF-8로 읽도록 설정 (한글 주석·문자열 깨짐 방지)
 if(MSVC)
-  foreach(t ppe_core safety_app test_video_source test_letterbox test_monitor_window test_pipeline test_model_meta test_detector_load test_detector_decode test_detector_filter test_detector_nms test_debug_draw test_hungarian test_kalman_box_tracker test_tracker test_detector_compare)
+  foreach(t ppe_core safety_app test_video_source test_letterbox test_monitor_window test_pipeline test_model_meta test_detector_load test_detector_decode test_detector_filter test_detector_nms test_debug_draw test_hungarian test_kalman_box_tracker test_tracker test_wear_judge test_violation_judge test_alert test_detector_compare)
     target_compile_options(${t} PRIVATE /utf-8)
   endforeach()
 endif()

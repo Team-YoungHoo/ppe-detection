@@ -6,7 +6,9 @@
 //   test_pipeline --play <영상> --no-display  실제 영상을 창 없이 끝까지 처리
 //                                             영상을 열 수 없으면 종료 코드 2
 //   test_pipeline --detect <opencv|ort-cpu|ort-cuda> <best.onnx> <classes.txt> <model.yaml> <영상>
-//                 [--debug-draw] [--no-display] [--track-log <csv>]
+//                 [--debug-draw] [--no-display] [--track-log <csv>] [--judge-log <csv>] [--missing-helmet]
+//                                             --judge-log: 프레임별 착용 판단과 상태를 CSV로 저장
+//                                             --missing-helmet: 안전모 미검출 규칙을 켬 (비교용, 기본은 꺼짐)
 //                                             --track-log: 프레임별 트랙(frame,id,state,x,y,w,h)을 CSV로 저장
 //                                             실제 모델로 탐지까지 처리. 모델 로드 실패는 종료 코드 3
 
@@ -151,6 +153,38 @@ void testDetector(const std::string& path)
     }
 }
 
+// 화면 안에 머리가 보이는 맨머리 작업자를 계속 탐지하는 가짜 탐지기
+class BareHeadDetector : public FakeDetector {
+public:
+    BareHeadDetector() : FakeDetector([](int) { return false; }) {}
+
+    std::vector<Detection> detect(const cv::Mat&, const LetterboxInfo&) override
+    {
+        return { Detection{ 0, 0.9f, cv::Rect2f(60.0f, 15.0f, 40.0f, 100.0f) } };
+    }
+};
+
+void testJudge(const std::string& path)
+{
+    BareHeadDetector detector;
+    PipelineOptions options = noDisplay(path);
+    options.detector = &detector;
+    options.judge.persist_sec = 1.0;  // 테스트 영상이 3초라서 줄임
+    options.judge.missing_helmet_as_violation = true;
+    Pipeline pipeline(options);
+    check(pipeline.run() == 0 && pipeline.alerts().size() == 1 && pipeline.alerts()[0].item == "helmet",
+        "judge: bare head makes one helmet alert");
+    check(pipeline.run() == 0 && pipeline.alerts().size() == 1, "judge: second run starts again");
+
+    options.judge.missing_helmet_as_violation = JudgeOptions().missing_helmet_as_violation;
+    Pipeline off(options);
+    check(off.run() == 0 && off.alerts().empty(), "judge: the missing helmet rule is off by default");
+
+    options.judge.min_valid = 99;
+    Pipeline bad(options);
+    check(bad.run() == 4 && bad.processedFrames() == 0, "judge: invalid options exit with 4");
+}
+
 int play(const std::string& path, bool display)
 {
     PipelineOptions options;
@@ -198,6 +232,8 @@ int runDetect(int argc, char** argv)
         const std::string flag = argv[i];
         if (flag == "--debug-draw") options.debug_draw = true;
         if (flag == "--no-display") options.display = false;
+        if (flag == "--judge-log" && i + 1 < argc) options.judge_log = argv[++i];
+        if (flag == "--missing-helmet") options.judge.missing_helmet_as_violation = true;
         if (flag == "--track-log" && i + 1 < argc) options.track_log = argv[++i];
     }
 
@@ -227,6 +263,7 @@ int main(int argc, char** argv)
     testBadPath();
     testRun(path);
     testDetector(path);
+    testJudge(path);
 
     std::error_code ec;
     std::filesystem::remove(path, ec);
