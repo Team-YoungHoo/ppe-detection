@@ -1,5 +1,5 @@
 # 모든 설정값의 기본 파일입니다. 설정 키는 "모듈.이름" 규칙을 따릅니다(컨벤션 Packaging 3장).
-# 현재 C++ 프로그램은 이 파일을 읽지 않습니다(Config 로더 SYS-03 전). track: 값은 코드 기본값(TrackerOptions)과 같게 맞춰 둔 기록용입니다.
+# 현재 C++ 프로그램은 이 파일을 읽지 않습니다(Config 로더 SYS-03 전). track:, judge: 값은 코드 기본값(TrackerOptions, JudgeOptions)과 같게 맞춰 둔 기록용입니다.
 
 train:
   # 데이터셋 (TRN-01~03, 강다온 정리본). 경로는 저장소 루트 기준입니다.
@@ -55,3 +55,25 @@ track:
   iou_threshold: 0.2   # 예측 박스와 탐지 박스의 IoU가 이보다 낮으면 같은 사람으로 보지 않습니다
   min_hits: 3          # 이 횟수만큼 매칭되면 TENTATIVE -> CONFIRMED
   max_age: 30          # CONFIRMED·LOST 트랙이 이 프레임 수를 넘게 매칭되지 않으면 삭제합니다
+
+judge:
+  # 착용 판단 (JDG-01~06). 기본값은 src/judge/JudgeOptions.h와 같습니다. 모두 시작값이며 검증 영상으로 조정합니다.
+  # 머리 영역: 사람 박스 윗부분 (키포인트 미사용). v3 train·valid 라벨의 안전모 위치로 정했습니다.
+  head_ratio: 0.25           # 서 있는 사람의 머리 영역 (사람 박스 높이 대비)
+  head_ratio_wide: 0.40      # 몸을 숙였거나 상반신만 보이는 사람 (가로/세로 >= wide_aspect)
+  head_up_margin: 0.10       # 사람 박스 위로 튀어나온 안전모를 위한 여유
+  wide_aspect: 0.8
+  lying_aspect: 1.2          # 가로/세로가 이보다 크면 안전모가 없어도 미착용으로 보지 않습니다
+  assign_overlap: 0.5        # 장비 박스를 사람에게 배정하는 최소 포함 비율
+  assign_tie: 0.05           # 포함 비율 차이가 이 이하면 예상 위치와 가까운 사람에게 배정합니다
+  min_person_h: 80           # px. 이보다 작은 사람은 판단하지 않습니다
+  max_out_ratio: 0.2         # 화면 밖으로 이보다 많이 나가면 UNKNOWN
+  edge_ratio: 0.02           # 사람 박스 위쪽이 화면 위 끝에 이만큼 가까우면 머리가 잘린 것으로 봅니다
+  occlusion_ratio: 0.3       # 머리 영역이 앞사람에게 이보다 많이 가려지면 안 보이는 것으로 봅니다
+  missing_helmet_as_violation: false  # true이면 머리가 보이는데 안전모가 없을 때 미착용으로 봅니다 (2026-12-01 영상 검증에서 오경보가 많아 끔)
+  window_frames: 15          # 누적 프레임 수. 줄일 때는 min_valid도 함께 줄여야 합니다
+  min_valid: 8
+  enter_ratio: 0.7
+  exit_ratio: 0.3
+  persist_sec: 3.0
+  recover_sec: 1.0

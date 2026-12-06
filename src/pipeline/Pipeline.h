@@ -1,14 +1,17 @@
 // SYS-05 파이프라인 (메인 루프)
 //
-// 순서: 영상 읽기 -> 전처리 -> 탐지 -> 추적 -> (판단·경고 자리) -> 화면 출력
+// 순서: 영상 읽기 -> 전처리 -> 탐지 -> 추적 -> 착용 판단 -> (경고 자리) -> 화면 출력
 // 빈 자리는 해당 기능의 이슈에서 채움
 
 #pragma once
 
+#include "common/Types.h"
+#include "judge/JudgeOptions.h"
 #include "track/Tracker.h"
 #include "ui/Renderer.h"
 
 #include <string>
+#include <vector>
 
 class IDetector;
 
@@ -25,6 +28,8 @@ struct PipelineOptions {
     int max_consecutive_fail = 30;  // pipeline.max_consecutive_fail
     TrackerOptions track;           // TRK-01~03 추적 설정 (track.*)
     std::string track_log;          // 비어 있지 않으면 프레임별 트랙을 CSV로 저장 (추적 확인용)
+    JudgeOptions judge;             // JDG-01~06 착용 판단 설정 (judge.*)
+    std::string judge_log;          // 비어 있지 않으면 프레임별 판단을 CSV로 저장 (판단 확인용)
 };
 
 class Pipeline {
@@ -32,7 +37,7 @@ public:
     explicit Pipeline(const PipelineOptions& options);
 
     // 메인 루프를 실행하고 종료 코드를 반환함
-    // 0 = 정상, 1 = 탐지 연속 실패, 2 = 입력 영상 오류
+    // 0 = 정상, 1 = 탐지 연속 실패, 2 = 입력 영상 오류, 4 = 설정 오류
     int run();
 
     // 마지막 run()에서 끝까지 처리한 프레임 수
@@ -45,10 +50,14 @@ public:
     int createdTracks() const { return created_tracks_; }
     int confirmedTracks() const { return confirmed_tracks_; }
 
+    // 마지막 run()에서 발생한 미착용 경고 (ALM 모듈이 연결되기 전 확인용)
+    const std::vector<AlertEvent>& alerts() const { return alerts_; }
+
 private:
     PipelineOptions options_;
     int processed_ = 0;
     int failed_ = 0;
     int created_tracks_ = 0;
     int confirmed_tracks_ = 0;
+    std::vector<AlertEvent> alerts_;
 };
