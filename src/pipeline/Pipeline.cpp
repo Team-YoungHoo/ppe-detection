@@ -81,7 +81,8 @@ int Pipeline::run()
     VideoSource source;
     if (!source.open(options_.input)) return kExitVideoError;
 
-    MonitorWindow window;
+    // FPS 숫자는 개발·점검용이라 관리자 화면에는 --debug-draw일 때만 표시함 (평균 FPS 로그는 항상 출력)
+    MonitorWindow window("Safety Monitor", options_.debug_draw);
     window.open(options_.display);
 
     Tracker tracker(options_.track);
