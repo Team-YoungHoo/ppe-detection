@@ -8,6 +8,7 @@
 #include "common/Types.h"
 #include "judge/JudgeOptions.h"
 #include "track/Tracker.h"
+#include "ui/Renderer.h"
 
 #include <string>
 #include <vector>
@@ -23,6 +24,7 @@ struct PipelineOptions {
     bool display = true;            // false이면 창 없이 처리만 함
     IDetector* detector = nullptr;  // 로드가 끝난 탐지기. 없으면 탐지 단계를 건너뜀
     bool debug_draw = false;        // DET-06 탐지 결과 표시 (--debug-draw)
+    RenderOptions render;           // UI-02, UI-04 관리자 화면 설정 (ui.*)
     int max_consecutive_fail = 30;  // pipeline.max_consecutive_fail
     TrackerOptions track;           // TRK-01~03 추적 설정 (track.*)
     std::string track_log;          // 비어 있지 않으면 프레임별 트랙을 CSV로 저장 (추적 확인용)

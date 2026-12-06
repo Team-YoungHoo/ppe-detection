@@ -7,6 +7,7 @@
 #include "preprocess/Letterbox.h"
 #include "ui/DebugDraw.h"
 #include "ui/MonitorWindow.h"
+#include "ui/Renderer.h"
 
 #include <algorithm>
 #include <chrono>
@@ -175,11 +176,12 @@ int Pipeline::run()
         // 7. 경고 자리
 
         // 8. 화면 출력 (UI-01). 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
-        //    CONFIRMED 트랙 ID는 확인용 임시 표시 (정식 표시는 UI-03)
-        const bool draw = options_.display && options_.debug_draw && options_.detector != nullptr;
-        const cv::Mat shown = draw
-            ? drawTrackIds(drawDetections(data.frame, detections, options_.detector->classNames()), tracks)
-            : data.frame;
+        //    작업자 박스와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
+        cv::Mat shown = data.frame;
+        if (options_.display && options_.detector != nullptr) {
+            if (options_.debug_draw) shown = drawDetections(data.frame, detections, options_.detector->classNames());
+            shown = drawWorkers(shown, tracks, options_.render);
+        }
         const bool keep_running = window.show(shown);
         const auto t_display = Clock::now();
 
