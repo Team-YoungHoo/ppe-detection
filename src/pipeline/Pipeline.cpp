@@ -109,7 +109,8 @@ int Pipeline::run()
     const CaptureWriter capture(options_.alert, CaptureWriter::sourceName(options_.input));
     EventLogger event_log(options_.alert, options_.input);
 
-    std::vector<double> read_ms, preprocess_ms, detect_ms, track_ms, judge_ms, display_ms;
+    std::vector<double> read_ms, preprocess_ms, detect_ms, track_ms, judge_ms, alert_ms, display_ms;
+    double capture_max_ms = 0.0;  // 경고가 난 프레임의 캡처·기록 시간 중 최댓값 (중앙값에는 잘 드러나지 않음)
     FrameData data{};
     int consecutive_fail = 0;
     int exit_code = kExitOk;
@@ -186,6 +187,7 @@ int Pipeline::run()
             std::cout << AlertManager::message(alert) << " at " << alert.time_sec << " s (frame "
                 << alert.frame_idx << ", ratio " << alert.ratio << ")\n";
         }
+        const auto t_alert = Clock::now();
 
         // 8. 화면 그리기. 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
         //    작업자 박스(착용 상태 색, UI-02)와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
@@ -200,9 +202,11 @@ int Pipeline::run()
         }
 
         // 9. 캡처 저장 (ALM-02) -> 경고 기록 (ALM-03). 배너·경고 목록이 작업자를 가리지 않도록 그 전에 저장함
+        const auto t_capture_begin = Clock::now();
         for (const AlertEvent& alert : accepted) {
             event_log.log(alert, capture.save(shown, alert));
         }
+        const auto t_capture_end = Clock::now();
 
         // 10. 경고 배너 (ALM-01), 경고 목록 (UI-03) 후 화면 출력 (UI-01)
         if (options_.display && options_.detector != nullptr) {
@@ -218,7 +222,11 @@ int Pipeline::run()
         detect_ms.push_back(elapsedMs(t_preprocess, t_detect));
         track_ms.push_back(elapsedMs(t_detect, t_track));
         judge_ms.push_back(elapsedMs(t_track, t_judge));
-        display_ms.push_back(elapsedMs(t_judge, t_display));
+        // 경고 단계 = 중복 처리 + 캡처·기록. 화면 그리기는 경고 단계 사이에 있지만 화면 단계로 셈
+        const double capture_ms = elapsedMs(t_capture_begin, t_capture_end);
+        alert_ms.push_back(elapsedMs(t_judge, t_alert) + capture_ms);
+        if (!accepted.empty()) capture_max_ms = std::max(capture_max_ms, capture_ms);
+        display_ms.push_back(elapsedMs(t_alert, t_display) - capture_ms);
         ++processed_;
 
         if (!keep_running) break;
@@ -232,17 +240,28 @@ int Pipeline::run()
     // 일시정지한 시간은 처리 시간이 아니므로 평균 FPS에서 뺌
     const double total_sec = elapsedMs(t_begin, Clock::now()) / 1000.0 - window.pausedSeconds();
 
+    const auto helmet_alerts = std::count_if(alerts_.begin(), alerts_.end(),
+        [](const AlertEvent& a) { return a.item == "helmet"; });
+    const auto vest_alerts = std::count_if(alerts_.begin(), alerts_.end(),
+        [](const AlertEvent& a) { return a.item == "vest"; });
+
     // Log.h(SYS-04)가 준비되면 교체
     std::cout << "[INFO] Processed frames: " << processed_ << "\n"
         << "[INFO] Failed frames: " << failed_ << "\n"
         << "[INFO] Tracks: created " << created_tracks_ << ", confirmed " << confirmed_tracks_ << "\n"
-        << "[INFO] Alerts: " << alerts_.size() << "\n"
-        << "[INFO] Average FPS: " << (total_sec > 0.0 ? processed_ / total_sec : 0.0) << "\n"
+        << "[INFO] Alerts: " << alerts_.size() << " (helmet " << helmet_alerts << ", vest " << vest_alerts << ")\n";
+    if (!alerts_.empty()) {
+        std::cout << "[INFO] Alert records: " << options_.alert.csv_path << ", captures: "
+            << options_.alert.capture_dir << "\n";
+    }
+    std::cout << "[INFO] Average FPS: " << (total_sec > 0.0 ? processed_ / total_sec : 0.0) << "\n"
         << "[INFO] Stage time (median ms): read " << medianMs(read_ms)
         << ", preprocess " << medianMs(preprocess_ms)
         << ", detect " << medianMs(detect_ms)
         << ", track " << medianMs(track_ms)
         << ", judge " << medianMs(judge_ms)
+        << ", alert " << medianMs(alert_ms)
         << ", display " << medianMs(display_ms) << "\n";
+    if (!alerts_.empty()) std::cout << "[INFO] Capture time (max ms): " << capture_max_ms << "\n";
     return exit_code;
 }
