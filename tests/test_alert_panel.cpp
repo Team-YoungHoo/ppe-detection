@@ -167,6 +167,46 @@ void testPanel()
     check(drawAlertPanel(frame, history, wide).cols == frame.cols + 400, "panel: uses ui.panel_w setting");
 }
 
+void testHighlight()
+{
+    RenderOptions options;
+    const cv::Vec3b kNew(0, 0, 120);  // RenderOptions 기본 color_alert_new
+    const AlertEvent old_alert = alert(1, 1, "helmet", 1.0);
+    const AlertEvent new_alert = alert(2, 2, "vest", 10.0);
+
+    // 판정: 생긴 지 3초 미만만
+    check(alertIsNew(new_alert, 10.0, options) && alertIsNew(new_alert, 12.9, options), "new: 0~3 s after the alert -> new");
+    check(!alertIsNew(new_alert, 13.0, options) && !alertIsNew(old_alert, 12.0, options), "new: 3 s or more -> not new");
+    check(!alertIsNew(new_alert, 9.0, options), "new: alert time after now -> not new");
+    check(!alertIsNew(new_alert, -1.0, options), "new: negative now (not given) -> not new");
+    RenderOptions off = options;
+    off.alert_highlight_sec = 0.0;
+    check(!alertIsNew(new_alert, 10.0, off), "new: alert_highlight_sec 0 -> never new");
+
+    // 그림: 최신 줄(조끼, 10초)만 배경 강조, 오래된 줄(안전모, 1초)은 그대로
+    const cv::Mat frame(240, 320, CV_8UC3, cv::Scalar(10, 20, 30));
+    const std::vector<AlertEvent> history = { old_alert, new_alert };
+    int baseline = 0;
+    const int text_h = cv::getTextSize("[00:00] ID 0", cv::FONT_HERSHEY_SIMPLEX, options.font_scale, 1, &baseline).height;
+    const int row_h = text_h + baseline + 10;
+    const int x = frame.cols + 6;  // 줄 왼쪽 끝 (글자보다 왼쪽, 배경만 있는 자리)
+    const int row1_y = 6;          // 첫 줄 배경 위쪽
+    const int row2_y = row1_y + row_h;
+
+    const cv::Mat view = drawAlertPanel(frame, history, options, 11.0);
+    check(view.at<cv::Vec3b>(row1_y, x) == kNew, "highlight: newest row (1 s old) has the highlight background");
+    check(view.at<cv::Vec3b>(row2_y, x) == kPanel, "highlight: old row (10 s old) keeps the panel background");
+    check(isBrightBlue(brightest(view, cv::Rect(frame.cols + 10, 0, options.panel_w - 20, row_h))),
+        "highlight: text color stays the same (bright blue)");
+
+    check(drawAlertPanel(frame, history, options, 20.0).at<cv::Vec3b>(row1_y, x) == kPanel,
+        "highlight: after 3 s -> highlight gone");
+    check(drawAlertPanel(frame, history, options).at<cv::Vec3b>(row1_y, x) == kPanel,
+        "highlight: now not given -> no highlight");
+    check(drawAlertPanel(frame, {}, options, 11.0).at<cv::Vec3b>(row1_y, x) == kPanel,
+        "highlight: 'No alerts' is never highlighted");
+}
+
 void testEdgeCases()
 {
     const RenderOptions options;
@@ -190,6 +230,7 @@ int main()
     testFit();
     testColors();
     testPanel();
+    testHighlight();
     testEdgeCases();
 
     std::cout << (g_failed == 0 ? "[INFO] All tests passed\n" : "[INFO] Some tests failed\n");

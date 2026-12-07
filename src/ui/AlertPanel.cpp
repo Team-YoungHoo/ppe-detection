@@ -57,6 +57,13 @@ cv::Scalar alertColor(const AlertEvent& event, const RenderOptions& options)
     return kTextColor;
 }
 
+bool alertIsNew(const AlertEvent& event, double now_sec, const RenderOptions& options)
+{
+    if (!(now_sec >= 0.0) || !(options.alert_highlight_sec > 0.0)) return false;
+    const double age = now_sec - event.time_sec;
+    return age >= 0.0 && age < options.alert_highlight_sec;
+}
+
 std::string fitText(const std::string& text, int max_width, double font_scale)
 {
     if (textWidth(text, font_scale) <= max_width) return text;
@@ -69,7 +76,8 @@ std::string fitText(const std::string& text, int max_width, double font_scale)
     return "";
 }
 
-cv::Mat drawAlertPanel(const cv::Mat& frame, const std::vector<AlertEvent>& history, const RenderOptions& options)
+cv::Mat drawAlertPanel(const cv::Mat& frame, const std::vector<AlertEvent>& history, const RenderOptions& options,
+    double now_sec)
 {
     if (frame.empty() || options.panel_w <= 0) return frame.clone();
 
@@ -85,7 +93,13 @@ cv::Mat drawAlertPanel(const cv::Mat& frame, const std::vector<AlertEvent>& hist
     for (size_t i = 0; i < lines.size(); ++i) {
         if (y + baseline > panel.rows - kMargin) break;  // 프레임이 낮으면 들어가는 줄까지만
         // lines[i]는 뒤에서 i번째(최신순) 경고
-        const cv::Scalar color = history.empty() ? kEmptyColor : alertColor(history[history.size() - 1 - i], options);
+        const AlertEvent* event = history.empty() ? nullptr : &history[history.size() - 1 - i];
+        const cv::Scalar color = event == nullptr ? kEmptyColor : alertColor(*event, options);
+        // 새 경고 줄: 줄 높이 전체(위아래 줄 간격의 절반씩 포함)에 배경을 칠함
+        if (event != nullptr && alertIsNew(*event, now_sec, options)) {
+            const cv::Rect row(kMargin / 2, y - text_h - kRowSpacing / 2, panel.cols - kMargin, row_h);
+            cv::rectangle(panel, row & cv::Rect(0, 0, panel.cols, panel.rows), options.color_alert_new, cv::FILLED);
+        }
         cv::putText(panel, fitText(lines[i], max_width, options.font_scale), cv::Point(kMargin, y),
             kFontFace, options.font_scale, color, kFontThickness, cv::LINE_AA);
         y += row_h;

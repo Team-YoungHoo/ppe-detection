@@ -187,7 +187,7 @@ int Pipeline::run()
             // 화면 위쪽 요약 바 (UI-02). 경고 목록 패널을 붙이기 전에 그려 카메라 화면 위에만 놓음
             shown = drawSummaryBar(shown, tracks, judged.tracks, options_.render);
             // 경고 목록 (UI-03). 경고 모듈(AlertManager)이 연결되면 그 경고 기록(history)으로 바꿈
-            shown = drawAlertPanel(shown, alerts_, options_.render);
+            shown = drawAlertPanel(shown, alerts_, options_.render, data.timestamp_sec);
         }
         const bool keep_running = window.show(shown);
         const auto t_display = Clock::now();

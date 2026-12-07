@@ -38,6 +38,8 @@ struct RenderOptions {
     int max_rows = 10;                                     // ui.max_rows (UI-03 경고 목록 줄 수)
     cv::Scalar color_alert_helmet = cv::Scalar(255, 0, 255);  // ui.color_alert_helmet (BGR, 핑크. no-helmet 탐지 박스와 같음)
     cv::Scalar color_alert_vest = cv::Scalar(255, 170, 0);   // ui.color_alert_vest (BGR, 밝은 파랑. no-vest 탐지 박스와 같음)
+    double alert_highlight_sec = 3.0;                      // ui.alert_highlight_sec (UI-03 새 경고 줄을 강조하는 시간, 영상 시간 초. 0이면 강조 안 함)
+    cv::Scalar color_alert_new = cv::Scalar(0, 0, 120);    // ui.color_alert_new (BGR, 진한 빨강. 새 경고 줄 배경)
 };
 
 // 작업자 한 명의 화면 상태. 박스 색과 요약 바 집계가 같은 기준을 쓰도록 한곳에서 정함
