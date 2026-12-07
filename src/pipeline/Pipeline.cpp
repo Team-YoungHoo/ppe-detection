@@ -1,5 +1,8 @@
 #include "pipeline/Pipeline.h"
 
+#include "alert/AlertManager.h"
+#include "alert/CaptureWriter.h"
+#include "alert/EventLogger.h"
 #include "common/Types.h"
 #include "detect/IDetector.h"
 #include "io/VideoSource.h"
@@ -72,9 +75,9 @@ int Pipeline::run()
     confirmed_tracks_ = 0;
     alerts_.clear();
 
-    std::string judge_error;
-    if (!options_.judge.validate(judge_error)) {
-        std::cerr << "[ERROR] " << judge_error << "\n";
+    std::string option_error;
+    if (!options_.judge.validate(option_error) || !options_.alert.validate(option_error)) {
+        std::cerr << "[ERROR] " << option_error << "\n";
         return kExitConfigError;
     }
 
@@ -100,6 +103,11 @@ int Pipeline::run()
         if (judge_log) judge_log << "frame,time_sec,id,helmet,vest,helmet_state,vest_state\n";
         else std::cerr << "[WARN] Cannot open judge log: " << options_.judge_log << "\n";
     }
+
+    // 경고·기록 (ALM-01~04). EventLogger는 run()이 어떻게 끝나든 소멸할 때 남은 기록을 저장함
+    AlertManager alert_manager(options_.alert);
+    const CaptureWriter capture(options_.alert, CaptureWriter::sourceName(options_.input));
+    EventLogger event_log(options_.alert, options_.input);
 
     std::vector<double> read_ms, preprocess_ms, detect_ms, track_ms, judge_ms, display_ms;
     FrameData data{};
@@ -167,32 +175,44 @@ int Pipeline::run()
         if (options_.detector != nullptr) {
             judged = judge.update(tracks, detections, data.frame.size(),
                 data.frame_idx, data.timestamp_sec);
-            for (const AlertEvent& alert : judged.alerts) {
-                std::cout << "[ALERT] #" << alert.event_id << " ID " << alert.track_id << " no-" << alert.item
-                    << " at " << alert.time_sec << " s (ratio " << alert.ratio << ")\n";
-                alerts_.push_back(alert);
-            }
             if (judge_log) writeJudgeLog(judge_log, data, judged);
         }
         const auto t_judge = Clock::now();
 
-        // 7. 경고 자리
+        // 7. 경고 중복 처리 (ALM-04). 같은 (작업자 ID, 항목)은 VIOLATION이 풀리기 전까지 한 번만 받아들임
+        const std::vector<AlertEvent> accepted =
+            alert_manager.update(judged.alerts, judged.tracks, data.timestamp_sec);
+        for (const AlertEvent& alert : accepted) {
+            std::cout << AlertManager::message(alert) << " at " << alert.time_sec << " s (frame "
+                << alert.frame_idx << ", ratio " << alert.ratio << ")\n";
+        }
 
-        // 8. 화면 출력 (UI-01). 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
+        // 8. 화면 그리기. 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
         //    작업자 박스(착용 상태 색, UI-02)와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
+        //    창이 없어도 새 경고가 있으면 캡처에 쓸 화면을 그림 (ALM-02는 박스·ID가 그려진 화면을 저장)
         cv::Mat shown = data.frame;
-        if (options_.display && options_.detector != nullptr) {
+        const bool draw = options_.detector != nullptr && (options_.display || !accepted.empty());
+        if (draw) {
             if (options_.debug_draw) shown = drawDetections(data.frame, detections, options_.detector->classNames());
             shown = drawWorkers(shown, tracks, judged.tracks, options_.render);
             // 화면 위쪽 요약 바 (UI-02). 경고 목록 패널을 붙이기 전에 그려 카메라 화면 위에만 놓음
             shown = drawSummaryBar(shown, tracks, judged.tracks, options_.render);
-            // 경고 목록 (UI-03). 경고 모듈(AlertManager)이 연결되면 그 경고 기록(history)으로 바꿈
-            shown = drawAlertPanel(shown, alerts_, options_.render, data.timestamp_sec);
+        }
+
+        // 9. 캡처 저장 (ALM-02) -> 경고 기록 (ALM-03). 배너·경고 목록이 작업자를 가리지 않도록 그 전에 저장함
+        for (const AlertEvent& alert : accepted) {
+            event_log.log(alert, capture.save(shown, alert));
+        }
+
+        // 10. 경고 배너 (ALM-01), 경고 목록 (UI-03) 후 화면 출력 (UI-01)
+        if (options_.display && options_.detector != nullptr) {
+            shown = drawAlertBanners(shown, alert_manager.activeBanners(data.timestamp_sec));
+            shown = drawAlertPanel(shown, alert_manager.history(), options_.render, data.timestamp_sec);
         }
         const bool keep_running = window.show(shown);
         const auto t_display = Clock::now();
 
-        // 9. 단계별 소요 시간 기록
+        // 11. 단계별 소요 시간 기록
         read_ms.push_back(elapsedMs(t_start, t_read));
         preprocess_ms.push_back(elapsedMs(t_read, t_preprocess));
         detect_ms.push_back(elapsedMs(t_preprocess, t_detect));
@@ -206,6 +226,8 @@ int Pipeline::run()
 
     created_tracks_ = tracker.createdTracks();
     confirmed_tracks_ = tracker.confirmedTracks();
+    alerts_ = alert_manager.history();
+    event_log.close();  // 저장하지 못한 기록이 남아 있으면 여기서 다시 시도하고 오류를 출력함
 
     // 일시정지한 시간은 처리 시간이 아니므로 평균 FPS에서 뺌
     const double total_sec = elapsedMs(t_begin, Clock::now()) / 1000.0 - window.pausedSeconds();
