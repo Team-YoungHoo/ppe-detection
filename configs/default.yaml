@@ -49,7 +49,7 @@ ui:
   font_scale: 0.6                  # 작업자 "ID n"과 경고 목록 글자 크기
   color_ok: [0, 200, 0]            # 안전모·조끼 모두 착용(OK)인 작업자 박스 색 (BGR, 초록)
   color_violation: [0, 0, 255]     # 안전모·조끼 중 하나라도 미착용 경고(VIOLATION)인 작업자 박스 색 (BGR, 빨강)
-  color_unknown: [160, 160, 160]   # 그 외(미착용 의심 SUSPECT, 판단 불가 UNKNOWN, 확정 전 TENTATIVE) 작업자 박스 색 (BGR, 회색)
+  color_unknown: [160, 160, 160]   # 그 외(미착용 의심 SUSPECT, 판단 불가 UNKNOWN, 확정 전 TENTATIVE) 작업자 박스 색 (BGR, 회색). SUSPECT는 점선 박스
   panel_w: 320                     # 화면 오른쪽 경고 목록 패널 폭 (px, UI-03)
   max_rows: 10                     # 경고 목록에 보여 줄 최근 경고 수 (최신순)
   color_alert_helmet: [255, 0, 255]  # 경고 목록 "No helmet" 글자 색 (BGR, 핑크. no-helmet 탐지 박스와 같음)
