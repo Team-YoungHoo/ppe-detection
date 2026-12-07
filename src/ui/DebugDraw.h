@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-// class_id별 디버그 색 (BGR): person 회색, helmet 파랑, vest 주황, no-helmet 자홍, no-vest 보라
+// class_id별 디버그 색 (BGR): person 회색, helmet 파랑, vest 주황, no-helmet 자홍, no-vest 밝은 파랑
 // 없는 class_id이면 false를 반환함
 bool debugColor(int class_id, cv::Scalar& color);
 

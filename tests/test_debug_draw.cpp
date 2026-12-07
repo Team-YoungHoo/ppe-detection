@@ -51,7 +51,7 @@ void testLabelsAndColors()
 
     const std::vector<cv::Scalar> expected = {
         cv::Scalar(128, 128, 128), cv::Scalar(255, 0, 0), cv::Scalar(0, 165, 255),
-        cv::Scalar(255, 0, 255), cv::Scalar(128, 0, 128),
+        cv::Scalar(255, 0, 255), cv::Scalar(255, 170, 0),
     };
     bool colors_ok = true;
     for (int c = 0; c < 5; ++c) {

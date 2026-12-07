@@ -24,6 +24,7 @@ add_library(ppe_core STATIC
   src/track/Hungarian.cpp
   src/track/KalmanBoxTracker.cpp
   src/track/Tracker.cpp
+  src/ui/AlertPanel.cpp
   src/ui/DebugDraw.cpp
   src/ui/MonitorWindow.cpp
   src/ui/Renderer.cpp
@@ -69,6 +70,9 @@ add_test(NAME debug_draw COMMAND test_debug_draw)
 add_executable(test_renderer tests/test_renderer.cpp)
 target_link_libraries(test_renderer PRIVATE ppe_core)
 add_test(NAME renderer COMMAND test_renderer)
+add_executable(test_alert_panel tests/test_alert_panel.cpp)
+target_link_libraries(test_alert_panel PRIVATE ppe_core)
+add_test(NAME alert_panel COMMAND test_alert_panel)
 add_executable(test_hungarian tests/test_hungarian.cpp)
 target_link_libraries(test_hungarian PRIVATE ppe_core)
 add_test(NAME hungarian COMMAND test_hungarian)
@@ -97,6 +101,7 @@ if(MSVC)
     target_compile_options(${t} PRIVATE /utf-8)
   endforeach()
   target_compile_options(test_renderer PRIVATE /utf-8)
+  target_compile_options(test_alert_panel PRIVATE /utf-8)
 endif()
 
 # DET-05 ONNX Runtime 엔진 (선택)

@@ -6,6 +6,7 @@
 #include "judge/ViolationJudge.h"
 #include "preprocess/Letterbox.h"
 #include "ui/DebugDraw.h"
+#include "ui/AlertPanel.h"
 #include "ui/MonitorWindow.h"
 #include "ui/Renderer.h"
 
@@ -80,7 +81,8 @@ int Pipeline::run()
     VideoSource source;
     if (!source.open(options_.input)) return kExitVideoError;
 
-    MonitorWindow window;
+    // FPS 숫자는 개발·점검용이라 관리자 화면에는 --debug-draw일 때만 표시함 (평균 FPS 로그는 항상 출력)
+    MonitorWindow window("Safety Monitor", options_.debug_draw);
     window.open(options_.display);
 
     Tracker tracker(options_.track);
@@ -161,8 +163,9 @@ int Pipeline::run()
         const auto t_track = Clock::now();
 
         // 6. 착용 판단 (JDG-03~06). 탐지기가 없으면 판단할 근거가 없으므로 건너뜀
+        JudgeOutput judged;
         if (options_.detector != nullptr) {
-            const JudgeOutput judged = judge.update(tracks, detections, data.frame.size(),
+            judged = judge.update(tracks, detections, data.frame.size(),
                 data.frame_idx, data.timestamp_sec);
             for (const AlertEvent& alert : judged.alerts) {
                 std::cout << "[ALERT] #" << alert.event_id << " ID " << alert.track_id << " no-" << alert.item
@@ -176,11 +179,15 @@ int Pipeline::run()
         // 7. 경고 자리
 
         // 8. 화면 출력 (UI-01). 디버그 표시는 --debug-draw일 때만 그림 (DET-06)
-        //    작업자 박스와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
+        //    작업자 박스(착용 상태 색, UI-02)와 ID(UI-04)는 항상 그림. 디버그 표시 위에 그려 ID가 가려지지 않게 함
         cv::Mat shown = data.frame;
         if (options_.display && options_.detector != nullptr) {
             if (options_.debug_draw) shown = drawDetections(data.frame, detections, options_.detector->classNames());
-            shown = drawWorkers(shown, tracks, options_.render);
+            shown = drawWorkers(shown, tracks, judged.tracks, options_.render);
+            // 화면 위쪽 요약 바 (UI-02). 경고 목록 패널을 붙이기 전에 그려 카메라 화면 위에만 놓음
+            shown = drawSummaryBar(shown, tracks, judged.tracks, options_.render);
+            // 경고 목록 (UI-03). 경고 모듈(AlertManager)이 연결되면 그 경고 기록(history)으로 바꿈
+            shown = drawAlertPanel(shown, alerts_, options_.render, data.timestamp_sec);
         }
         const bool keep_running = window.show(shown);
         const auto t_display = Clock::now();
