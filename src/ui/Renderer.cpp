@@ -85,9 +85,15 @@ bool workerSuspect(JudgeState helmet, JudgeState vest)
         && (helmet == JudgeState::SUSPECT || vest == JudgeState::SUSPECT);
 }
 
-std::string workerLabel(int track_id)
+std::string workerLabel(int track_id, JudgeState helmet, JudgeState vest)
 {
-    return "ID " + std::to_string(track_id);
+    std::string label = "ID " + std::to_string(track_id);
+    const bool no_helmet = helmet == JudgeState::VIOLATION;
+    const bool no_vest = vest == JudgeState::VIOLATION;
+    if (no_helmet && no_vest) label += " | No helmet, vest";
+    else if (no_helmet) label += " | No helmet";
+    else if (no_vest) label += " | No vest";
+    return label;
 }
 
 cv::Rect workerLabelRect(const cv::Rect2f& box, const std::string& label, const cv::Size& frame,
@@ -152,7 +158,9 @@ cv::Mat drawWorkers(const cv::Mat& frame, const std::vector<TrackState>& tracks,
         }
 
         if (t.state != TrackState::CONFIRMED) continue;  // TENTATIVE는 ID를 쓰지 않음
-        const std::string text = workerLabel(t.id);
+        // 판단 결과가 없으면 위반 항목 없이 "ID n"만
+        const std::string text = judged == nullptr ? workerLabel(t.id, JudgeState::UNKNOWN, JudgeState::UNKNOWN)
+                                                   : workerLabel(t.id, judged->helmet, judged->vest);
         labels.push_back({ text, workerLabelRect(t.box, text, view.size(), options), color });
     }
 

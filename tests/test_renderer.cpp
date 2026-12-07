@@ -74,15 +74,23 @@ TrackState track(int id, decltype(TrackState::state) state, float x, float y, fl
 
 void testLabelText()
 {
-    check(workerLabel(1) == "ID 1", "label: ID 1");
-    check(workerLabel(27) == "ID 27", "label: ID 27");
+    check(workerLabel(1, JudgeState::UNKNOWN, JudgeState::UNKNOWN) == "ID 1", "label: ID 1");
+    check(workerLabel(27, JudgeState::UNKNOWN, JudgeState::UNKNOWN) == "ID 27", "label: ID 27");
+
+    // VIOLATION 항목만 붙임
+    using S = JudgeState;
+    check(workerLabel(3, S::VIOLATION, S::OK) == "ID 3 | No helmet", "label: helmet VIOLATION -> ID 3 | No helmet");
+    check(workerLabel(3, S::UNKNOWN, S::VIOLATION) == "ID 3 | No vest", "label: vest VIOLATION -> ID 3 | No vest");
+    check(workerLabel(3, S::VIOLATION, S::VIOLATION) == "ID 3 | No helmet, vest", "label: both VIOLATION -> ID 3 | No helmet, vest");
+    check(workerLabel(3, S::SUSPECT, S::SUSPECT) == "ID 3" && workerLabel(3, S::OK, S::OK) == "ID 3",
+        "label: SUSPECT or OK -> ID only");
 }
 
 void testLabelPosition()
 {
     const RenderOptions options;
     const cv::Size frame(320, 240);
-    const std::string text = workerLabel(3);
+    const std::string text = workerLabel(3, JudgeState::UNKNOWN, JudgeState::UNKNOWN);
 
     // 일반: 박스 왼쪽 위 바깥(위쪽)에 붙음
     const cv::Rect2f box(100, 100, 60, 120);
@@ -108,6 +116,17 @@ void testLabelPosition()
     const cv::Rect right = workerLabelRect(cv::Rect2f(300, 100, 60, 120), text, frame, options);
     check(left.x == 0, "position: box cut at the left -> label starts at x 0");
     check(right.x + right.width <= frame.width, "position: box at the right edge -> label stays on screen");
+
+    // 위반 항목이 붙어 길어진 라벨도 화면 안에 둠
+    const std::string longer = workerLabel(3, JudgeState::VIOLATION, JudgeState::VIOLATION);
+    const cv::Rect wide = workerLabelRect(box, longer, frame, options);
+    check(wide.width > above.width, "position: violation label is wider than ID only");
+    const cv::Rect wide_right = workerLabelRect(cv::Rect2f(300, 100, 20, 120), longer, frame, options);
+    check(wide_right.x >= 0 && wide_right.x + wide_right.width <= frame.width,
+        "position: long label at the right edge -> moved left, stays on screen");
+    const cv::Size narrow(100, 240);  // 라벨보다 좁은 화면
+    const cv::Rect squeezed = workerLabelRect(cv::Rect2f(50, 100, 40, 120), longer, narrow, options);
+    check(squeezed.x == 0 && squeezed.width == narrow.width, "position: label wider than the screen -> x 0, screen width");
 
     // 글자 크기 설정(ui.font_scale)을 따름
     RenderOptions big;
@@ -170,7 +189,7 @@ void testOnlyConfirmed()
     check(sameImage(frame, original), "draw: input frame is not changed");
     check(view.size() == frame.size() && view.type() == frame.type(), "draw: same size and type");
 
-    const cv::Rect label1 = workerLabelRect(tracks[0].box, workerLabel(1), frame.size(), options);
+    const cv::Rect label1 = workerLabelRect(tracks[0].box, workerLabel(1, JudgeState::UNKNOWN, JudgeState::UNKNOWN), frame.size(), options);
     check(labelDrawn(view, label1, kGray), "draw: CONFIRMED -> ID label drawn");
     check(changedPixels(view, cv::Rect(20, 60, 61, 121)) > 0, "draw: CONFIRMED -> box drawn");
     check(view.at<cv::Vec3b>(60 + 20, 20) == kGray, "draw: no judge result -> gray box");
@@ -207,9 +226,9 @@ void testJudgeColors()
     check(view.at<cv::Vec3b>(60 + 20, 220) == kGray, "judge: vest UNKNOWN -> gray box");
     check(view.at<cv::Vec3b>(200 + 10, 20) == kGray, "judge: TENTATIVE stays gray");
 
-    // ID 글자 배경도 박스와 같은 색
-    const cv::Rect label2 = workerLabelRect(tracks[1].box, workerLabel(2), frame.size(), options);
-    check(labelDrawn(view, label2, kRed), "judge: ID label uses the box color");
+    // ID 글자 배경도 박스와 같은 색. 위반 항목이 붙은 라벨 크기로 그려짐
+    const cv::Rect label2 = workerLabelRect(tracks[1].box, workerLabel(2, JudgeState::VIOLATION, JudgeState::OK), frame.size(), options);
+    check(labelDrawn(view, label2, kRed), "judge: violation label (ID 2 | No helmet) uses the box color");
 }
 
 // 박스 위쪽 변(y행, x1~x2)에서 color 픽셀과 배경 픽셀 수
@@ -326,7 +345,7 @@ void testEdgeCases()
     // 화면 위 끝에 붙은 박스: 글자가 박스 안쪽에 그려짐
     const TrackState top = track(5, TrackState::CONFIRMED, 100, 0, 80, 150);
     const cv::Mat view = drawWorkers(frame, { top }, {}, options);
-    const cv::Rect label = workerLabelRect(top.box, workerLabel(5), frame.size(), options);
+    const cv::Rect label = workerLabelRect(top.box, workerLabel(5, JudgeState::UNKNOWN, JudgeState::UNKNOWN), frame.size(), options);
     check(label.y == 0 && labelDrawn(view, label, kGray), "edge: box at the top edge -> label drawn inside");
 
     // 화면보다 큰 박스도 문제없이 그림

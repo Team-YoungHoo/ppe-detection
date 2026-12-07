@@ -13,6 +13,8 @@
 //   글자는 오른쪽 정렬 (--debug-draw일 때 왼쪽 위 FPS 글자와 겹치지 않게)
 //   높이는 경고 배너 시작 위치(ALM-01 kBannerTop = 42px)보다 낮게 둠
 // UI-04 CONFIRMED 작업자의 박스 왼쪽 위에 "ID n"을 씀
+//   VIOLATION 항목이 있으면 무엇이 문제인지 붙임: "ID 3 | No helmet", "ID 3 | No vest", "ID 3 | No helmet, vest"
+//   ('·'는 cv::putText가 그리지 못해 '|'를 씀)
 //   TENTATIVE(아직 확정 전)는 ID 없이 박스만 그리고, LOST(놓친 상태)는 그리지 않음
 //   박스 위쪽에 글자 공간이 없으면(화면 위 끝에 붙은 박스) 박스 안쪽 위에 씀
 // 좌표는 모두 원본 프레임 픽셀
@@ -50,11 +52,13 @@ cv::Scalar workerColor(JudgeState helmet, JudgeState vest, const RenderOptions& 
 // 점선 박스로 그릴지: VIOLATION이 없고 SUSPECT가 하나라도 있음
 bool workerSuspect(JudgeState helmet, JudgeState vest);
 
-// "ID n" 글자를 만듦. 예: "ID 3"
-std::string workerLabel(int track_id);
+// 작업자 라벨 글자를 만듦. 예: "ID 3", "ID 3 | No helmet", "ID 3 | No helmet, vest"
+// VIOLATION인 항목만 붙임 (SUSPECT·UNKNOWN·OK는 "ID n"만)
+std::string workerLabel(int track_id, JudgeState helmet, JudgeState vest);
 
-// 박스에 붙일 "ID n" 글자 배경의 위치를 계산함 (그리지는 않음)
+// 박스에 붙일 라벨 글자 배경의 위치를 계산함 (그리지는 않음)
 // 박스 위쪽에 놓고, 공간이 없으면 박스 안쪽으로 내림. 가로는 화면 안으로 맞춤
+// 라벨이 화면보다 넓으면 화면 폭으로 줄이고 x 0부터 둠 (넘치는 글자는 잘림)
 cv::Rect workerLabelRect(const cv::Rect2f& box, const std::string& label, const cv::Size& frame,
     const RenderOptions& options);
 
