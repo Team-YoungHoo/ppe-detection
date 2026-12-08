@@ -9,6 +9,7 @@ add_library(ppe_core STATIC
   src/alert/AlertManager.cpp
   src/alert/CaptureWriter.cpp
   src/alert/EventLogger.cpp
+  src/config/Config.cpp
   src/config/ModelMeta.cpp
   src/detect/Detector.cpp
   src/detect/OpenCvDnnDetector.cpp
