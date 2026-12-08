@@ -156,6 +156,24 @@ bool setColor(const Field& f, const std::vector<double>& bgr, AppConfig& config)
     return true;
 }
 
+std::string trim(const std::string& s)
+{
+    const auto begin = s.find_first_not_of(" \t");
+    if (begin == std::string::npos) return "";
+    const auto end = s.find_last_not_of(" \t");
+    return s.substr(begin, end - begin + 1);
+}
+
+// cv::FileStorage는 따옴표 없는 글자 값 뒤의 주석("false  # 설명")을 값에 포함해 돌려줌
+// YAML 규칙처럼 공백 뒤의 #부터 지움. 주석에 ':'가 있으면 값 자체가 비어 오므로 형식 오류가 됨
+std::string stripComment(const std::string& text)
+{
+    for (size_t i = 1; i < text.size(); ++i) {
+        if (text[i] == '#' && (text[i - 1] == ' ' || text[i - 1] == '\t')) return trim(text.substr(0, i));
+    }
+    return trim(text);
+}
+
 // 설정 파일의 값 하나를 읽음. 형식이 틀리면 false
 bool readNode(const Field& f, const cv::FileNode& node, AppConfig& config)
 {
@@ -166,11 +184,12 @@ bool readNode(const Field& f, const cv::FileNode& node, AppConfig& config)
     case Kind::Double:
         return (node.isInt() || node.isReal()) && setNumber(f, static_cast<double>(node), config);
     case Kind::Bool:
-        return node.isString() && setText(f, static_cast<std::string>(node), config);
     case Kind::String:
         // 카메라 번호를 따옴표 없이 0으로 써도 받아들임
-        if (node.isInt()) return setText(f, std::to_string(static_cast<int>(node)), config);
-        return node.isString() && setText(f, static_cast<std::string>(node), config);
+        if (f.kind == Kind::String && node.isInt()) {
+            return setText(f, std::to_string(static_cast<int>(node)), config);
+        }
+        return node.isString() && setText(f, stripComment(static_cast<std::string>(node)), config);
     case Kind::Color: {
         if (!node.isSeq()) return false;
         std::vector<double> bgr;
@@ -182,14 +201,6 @@ bool readNode(const Field& f, const cv::FileNode& node, AppConfig& config)
     }
     }
     return false;
-}
-
-std::string trim(const std::string& s)
-{
-    const auto begin = s.find_first_not_of(" \t");
-    if (begin == std::string::npos) return "";
-    const auto end = s.find_last_not_of(" \t");
-    return s.substr(begin, end - begin + 1);
 }
 
 // 글자 전체가 숫자 하나일 때만 true

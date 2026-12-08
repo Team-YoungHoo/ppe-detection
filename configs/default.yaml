@@ -9,6 +9,7 @@
 #   - 나머지 키가 없으면 코드 기본값을 씁니다. 아래 값은 코드 기본값과 같게 맞춰 두었습니다.
 #   - C++ 섹션 안의 모르는 키는 경고 후 무시합니다. 값이 범위를 벗어나면 종료 코드 4로 끝납니다.
 #   - 경로는 실행한 폴더 기준입니다(저장소 루트에서 실행).
+#   - 글자 값(경로, 엔진, true/false) 뒤에 붙이는 주석에는 ':'를 쓰지 마세요. OpenCV가 값을 잘못 읽습니다.
 
 train:
   # 데이터셋 (TRN-01~03, 강다온 정리본). 경로는 저장소 루트 기준입니다.
@@ -62,7 +63,8 @@ model:
   onnx: models/best.onnx
   classes: models/classes.txt
   meta: models/model.yaml
-  engine: opencv     # 추론 엔진: opencv, ort-cpu, ort-cuda (ort-*는 ONNX Runtime을 넣고 빌드한 경우만)
+  # 추론 엔진은 opencv, ort-cpu, ort-cuda 중 하나 (ort-*는 ONNX Runtime을 넣고 빌드한 경우만)
+  engine: opencv
 
 pipeline:
   # 메인 루프 (SYS-05). 기본값은 src/pipeline/Pipeline.h의 PipelineOptions와 같습니다.
