@@ -23,6 +23,7 @@
 #include <opencv2/videoio.hpp>
 
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -80,12 +81,39 @@ bool writeVideo(const std::string& path)
     return true;
 }
 
+// 테스트가 만든 캡처·CSV를 저장소의 output/이 아닌 임시 폴더에 둠
+const std::filesystem::path& alertDir()
+{
+    static const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ppe_test_pipeline_output";
+    return dir;
+}
+
 PipelineOptions noDisplay(const std::string& path)
 {
     PipelineOptions options;
     options.input = path;
     options.display = false;
+    options.alert.capture_dir = (alertDir() / "captures").u8string();
+    options.alert.csv_path = (alertDir() / "events.csv").u8string();
     return options;
+}
+
+// CSV 줄 수 (헤더 포함). 파일이 없으면 0
+int countLines(const std::filesystem::path& path)
+{
+    std::ifstream in(path);
+    int lines = 0;
+    for (std::string line; std::getline(in, line);) ++lines;
+    return lines;
+}
+
+int countFiles(const std::filesystem::path& dir)
+{
+    std::error_code ec;
+    if (!std::filesystem::is_directory(dir, ec)) return 0;
+    int files = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) files += entry.is_regular_file() ? 1 : 0;
+    return files;
 }
 
 void testBadPath()
@@ -185,6 +213,40 @@ void testJudge(const std::string& path)
     check(bad.run() == 4 && bad.processedFrames() == 0, "judge: invalid options exit with 4");
 }
 
+// ALM-01~04 연결: 경고 하나에 캡처 한 장과 CSV 한 줄이 생기는지 확인함
+void testAlert(const std::string& path)
+{
+    const auto csv = alertDir() / "events.csv";
+    const auto captures = alertDir() / "captures";
+
+    BareHeadDetector detector;
+    PipelineOptions options = noDisplay(path);
+    options.detector = &detector;
+    options.judge.persist_sec = 1.0;
+    options.judge.missing_helmet_as_violation = true;
+
+    std::error_code ec;
+    std::filesystem::remove_all(alertDir(), ec);
+    Pipeline pipeline(options);
+    check(pipeline.run() == 0 && pipeline.alerts().size() == 1, "alert: one alert is accepted");
+    check(countLines(csv) == 2, "alert: CSV has a header and one row");
+    check(countFiles(captures) == 1, "alert: one capture is saved without a window");
+
+    // 다시 실행하면 경고 상태는 처음부터 시작하고, CSV는 헤더 없이 뒤에 이어 씀 (ALM-03)
+    check(pipeline.run() == 0 && countLines(csv) == 3, "alert: second run appends one row");
+
+    std::filesystem::remove_all(alertDir(), ec);
+    options.judge.missing_helmet_as_violation = false;
+    Pipeline quiet(options);
+    check(quiet.run() == 0 && !std::filesystem::exists(csv), "alert: no alert writes no CSV");
+
+    options.alert.jpeg_quality = 101;
+    Pipeline bad(options);
+    check(bad.run() == 4 && bad.processedFrames() == 0, "alert: invalid options exit with 4");
+
+    std::filesystem::remove_all(alertDir(), ec);
+}
+
 int play(const std::string& path, bool display)
 {
     PipelineOptions options;
@@ -264,9 +326,11 @@ int main(int argc, char** argv)
     testRun(path);
     testDetector(path);
     testJudge(path);
+    testAlert(path);
 
     std::error_code ec;
     std::filesystem::remove(path, ec);
+    std::filesystem::remove_all(alertDir(), ec);
 
     std::cout << (g_failed == 0 ? "\nALL PASSED\n" : "\nFAILED: " + std::to_string(g_failed) + "\n");
     return g_failed == 0 ? 0 : 1;

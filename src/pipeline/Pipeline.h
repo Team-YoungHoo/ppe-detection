@@ -1,10 +1,10 @@
 // SYS-05 파이프라인 (메인 루프)
 //
-// 순서: 영상 읽기 -> 전처리 -> 탐지 -> 추적 -> 착용 판단 -> (경고 자리) -> 화면 출력
-// 빈 자리는 해당 기능의 이슈에서 채움
+// 순서: 영상 읽기 -> 전처리 -> 탐지 -> 추적 -> 착용 판단 -> 경고·기록 -> 화면 출력
 
 #pragma once
 
+#include "alert/AlertOptions.h"
 #include "common/Types.h"
 #include "judge/JudgeOptions.h"
 #include "track/Tracker.h"
@@ -30,6 +30,7 @@ struct PipelineOptions {
     std::string track_log;          // 비어 있지 않으면 프레임별 트랙을 CSV로 저장 (추적 확인용)
     JudgeOptions judge;             // JDG-01~06 착용 판단 설정 (judge.*)
     std::string judge_log;          // 비어 있지 않으면 프레임별 판단을 CSV로 저장 (판단 확인용)
+    AlertOptions alert;             // ALM-01~04 경고·캡처·기록 설정 (alert.*)
 };
 
 class Pipeline {
@@ -50,7 +51,7 @@ public:
     int createdTracks() const { return created_tracks_; }
     int confirmedTracks() const { return confirmed_tracks_; }
 
-    // 마지막 run()에서 발생한 미착용 경고 (ALM 모듈이 연결되기 전 확인용)
+    // 마지막 run()에서 AlertManager가 받아들인 경고 (같은 작업자·항목의 중복은 빠짐)
     const std::vector<AlertEvent>& alerts() const { return alerts_; }
 
 private:
