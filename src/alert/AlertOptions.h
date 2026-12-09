@@ -1,6 +1,6 @@
 // ALM-01~04 경고·기록 설정값
 //
-// configs/default.yaml의 alert: 섹션이 생기면 같은 기본값으로 맞춤 (Config 로더 SYS-03 전까지 이 값을 씀)
+// configs/default.yaml의 alert: 섹션과 같은 기본값 (Config 로더 SYS-03이 yaml 값으로 덮어씀)
 // 경로는 UTF-8 문자열. 상대 경로는 프로그램을 실행한 폴더 기준
 
 #pragma once

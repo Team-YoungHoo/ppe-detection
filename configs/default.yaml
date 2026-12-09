@@ -1,5 +1,15 @@
+%YAML 1.1
+---
 # 모든 설정값의 기본 파일입니다. 설정 키는 "모듈.이름" 규칙을 따릅니다(컨벤션 Packaging 3장).
-# 현재 C++ 프로그램은 이 파일을 읽지 않습니다(Config 로더 SYS-03 전). track:, judge: 값은 코드 기본값(TrackerOptions, JudgeOptions)과 같게 맞춰 둔 기록용입니다.
+# 맨 위 두 줄(%YAML 1.1, ---)은 OpenCV(cv::FileStorage)가 이 파일을 읽는 데 필요하니 지우지 마세요.
+#
+# - Python 학습·평가 스크립트: train:, eval:, compare: 섹션을 읽습니다.
+# - C++ 프로그램(SYS-03 Config 로더, src/config/Config.h): input:, model:, pipeline:, track:, judge:, alert:, ui: 섹션을 읽습니다.
+#   - 필수 키: input.path, model.onnx, model.classes, model.meta, model.engine
+#   - 나머지 키가 없으면 코드 기본값을 씁니다. 아래 값은 코드 기본값과 같게 맞춰 두었습니다.
+#   - C++ 섹션 안의 모르는 키는 경고 후 무시합니다. 값이 범위를 벗어나면 종료 코드 4로 끝납니다.
+#   - 경로는 실행한 폴더 기준입니다(저장소 루트에서 실행).
+#   - 글자 값(경로, 엔진, true/false) 뒤에 붙이는 주석에는 ':'를 쓰지 마세요. OpenCV가 값을 잘못 읽습니다.
 
 train:
   # 데이터셋 (TRN-01~03, 강다온 정리본). 경로는 저장소 루트 기준입니다.
@@ -44,6 +54,22 @@ compare:
   target_fps: 10        # NFR-02. 원래 기준은 C++ 전체 파이프라인 FPS(EVL-02)이며, 여기서는 Python 처리 시간으로 잠정 판단
   output: runs/compare  # 비교 표(compare.csv, compare.md) 위치 (git 제외)
 
+input:
+  # 입력 영상 (VIN-01). 영상 파일 경로 또는 카메라 번호("0"). 실행 옵션으로 바꿀 수 있습니다 (SYS-04)
+  path: "0"
+
+model:
+  # 탐지 모델 (DET-01, DET-05, DET-07). export_onnx.py가 만든 파일 3개를 씁니다 (models/*.onnx는 git 제외)
+  onnx: models/best.onnx
+  classes: models/classes.txt
+  meta: models/model.yaml
+  # 추론 엔진은 opencv, ort-cpu, ort-cuda 중 하나 (ort-*는 ONNX Runtime을 넣고 빌드한 경우만)
+  engine: opencv
+
+pipeline:
+  # 메인 루프 (SYS-05). 기본값은 src/pipeline/Pipeline.h의 PipelineOptions와 같습니다.
+  max_consecutive_fail: 30   # 탐지가 이 횟수만큼 연속으로 실패하면 종료 코드 1로 끝냅니다
+
 ui:
   # 관리자 모니터링 화면 (UI-02~04). 기본값은 src/ui/Renderer.h의 RenderOptions와 같습니다.
   font_scale: 0.6                  # 작업자 "ID n"과 경고 목록 글자 크기
@@ -85,3 +111,11 @@ judge:
   exit_ratio: 0.3
   persist_sec: 3.0
   recover_sec: 1.0
+
+alert:
+  # 경고·기록 (ALM-01~04). 기본값은 src/alert/AlertOptions.h와 같습니다. output/은 git 제외
+  banner_sec: 3.0                  # 화면 경고 배너 유지 시간 (영상 시간 초). 0이면 배너를 띄우지 않습니다
+  max_banners: 3                   # 동시에 보여 줄 배너 수. 넘으면 최근 것만 보여 줍니다
+  capture_dir: output/captures     # 경고 캡처 이미지 폴더
+  jpeg_quality: 90                 # 캡처 JPEG 품질 (0~100)
+  csv_path: output/events.csv      # 경고 기록 CSV (실행할 때마다 뒤에 이어 씁니다)

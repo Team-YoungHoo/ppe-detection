@@ -1,6 +1,6 @@
 // JDG-01~06 착용 판단 설정값
 //
-// configs/default.yaml의 judge: 섹션과 같은 기본값 (Config 로더 SYS-03 전까지 이 값을 씀)
+// configs/default.yaml의 judge: 섹션과 같은 기본값 (Config 로더 SYS-03이 yaml 값으로 덮어씀)
 // 모두 시작값이며 검증 영상 실험으로 조정함
 
 #pragma once
