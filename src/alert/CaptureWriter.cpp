@@ -1,12 +1,13 @@
 #include "alert/CaptureWriter.h"
 
+#include "common/Log.h"
+
 #include <opencv2/imgcodecs.hpp>
 
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -63,7 +64,7 @@ std::string CaptureWriter::save(const cv::Mat& frame, const AlertEvent& event) c
     const std::string path_text = path.u8string();
 
     if (frame.empty()) {
-        std::cerr << "[WARN] Capture save failed (empty frame): " << path_text << "\n";
+        Log::warn() << "Capture save failed (empty frame): " << path_text;
         return "";
     }
 
@@ -84,7 +85,7 @@ std::string CaptureWriter::save(const cv::Mat& frame, const AlertEvent& event) c
         ok = static_cast<bool>(out);
     }
     if (!ok) {
-        std::cerr << "[WARN] Capture save failed: " << path_text << "\n";
+        Log::warn() << "Capture save failed: " << path_text;
         return "";
     }
     return path_text;

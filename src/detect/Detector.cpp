@@ -1,10 +1,11 @@
 #include "detect/Detector.h"
 
+#include "common/Log.h"
+
 #include <opencv2/dnn.hpp>
 
 #include <algorithm>
 #include <fstream>
-#include <iostream>
 
 bool loadClassNames(const std::string& names_path, const ModelMeta& meta,
     std::vector<std::string>& names, std::string& error)
@@ -44,8 +45,7 @@ std::vector<Detection> decodeCandidates(const cv::Mat& output)
 
     if (output.dims != 3 || output.size[0] != 1 || output.size[1] <= 4
         || output.type() != CV_32F || !output.isContinuous()) {
-        // Log.h(SYS-04)가 준비되면 교체
-        std::cerr << "[WARN] Unexpected output format, frame skipped\n";
+        Log::warn() << "Unexpected output format, frame skipped";
         return detections;
     }
 

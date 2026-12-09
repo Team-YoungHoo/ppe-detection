@@ -1,10 +1,11 @@
 #include "ui/MonitorWindow.h"
 
+#include "common/Log.h"
+
 #include <opencv2/highgui.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <cstdio>
-#include <iostream>
 
 namespace {
 const int kEscKey = 27;
@@ -36,8 +37,7 @@ void MonitorWindow::open(bool display)
         cv::namedWindow(window_name_, cv::WINDOW_NORMAL);
         display_ = true;
     } catch (const cv::Exception&) {
-        // Log.h(SYS-04)가 준비되면 교체
-        std::cerr << "[WARN] Cannot create window, switching to no-display mode\n";
+        Log::warn() << "Cannot create window, switching to no-display mode";
         display_ = false;
     }
 }
