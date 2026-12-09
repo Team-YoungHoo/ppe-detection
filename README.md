@@ -81,27 +81,95 @@ DLL은 빌드할 때 자동으로 복사되므로 `PATH` 설정이 필요 없습
 
 ## 4. 실행
 
-실행할 때 영상 파일 경로를 넣어야 합니다.
+### 4-1. 모델 파일 준비 (처음 한 번만)
 
-**Visual Studio에서 실행**
+`models/` 폴더에 아래 3개 파일이 있어야 합니다.
+
+| 파일 | 내용 | git |
+| --- | --- | --- |
+| `models/best.onnx` | 학습한 탐지 모델 | **포함 안 됨** (용량이 커서 `.gitignore`) |
+| `models/classes.txt` | 클래스 이름 5개 (순서 변경 금지) | 포함 |
+| `models/model.yaml` | 모델 입력 크기·전처리 정보 | 포함 |
+
+`best.onnx`는 팀 공유 드라이브에서 받아 `models/`에 넣거나, `train/export_onnx.py`로 직접 만듭니다.
+다른 위치의 모델을 쓰려면 실행할 때 `--model <경로>`로 지정합니다.
+
+### 4-2. 터미널에서 실행
+
+**저장소 루트 폴더에서** 실행합니다. 설정 파일(`configs/default.yaml`)과 모델 경로가 저장소 루트 기준입니다.
+
+```bash
+# 영상 파일
+out\build\my-release\safety_app.exe --input C:\videos\test.mp4
+
+# 웹캠 (카메라 번호 0)
+out\build\my-release\safety_app.exe --input 0
+
+# 창 없이 처리만, 결과를 다른 폴더에 저장
+out\build\my-release\safety_app.exe --input C:\videos\test.mp4 --no-display --output results\test1
+```
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--input <경로\|번호>` | **필수.** 영상 파일 경로 또는 카메라 번호 |
+| `--config <yaml>` | 설정 파일 (기본 `configs/default.yaml`) |
+| `--model <onnx>` | 모델 파일 (기본 `models/best.onnx`) |
+| `--output <폴더>` | 경고 캡처·기록을 저장할 폴더 (기본 `output`) |
+| `--no-display` | 화면 창 없이 실행 |
+| `--debug-draw` | 탐지 박스 원본과 FPS를 화면에 표시 (점검용) |
+| `--set <키>=<값>` | 설정값 하나를 바꿔서 실행. 예) `--set judge.enter_ratio=0.8` |
+| `--track-log <csv>`, `--judge-log <csv>` | 프레임별 추적·판단 결과 저장 (점검용) |
+| `--benchmark` | 처리 속도 측정 (EVL-02에서 연결 예정) |
+| `--help` | 사용법 출력 |
+
+- 설정값은 `configs/default.yaml`에서 바꿉니다. 실행할 때 쓴 최종 설정값은 시작할 때 로그에 모두 출력됩니다.
+- 실행 옵션이 설정 파일 값보다 우선합니다.
+
+**화면 조작**
+
+- 종료: `ESC` 또는 `q` 키, 창 닫기, 영상 끝
+- 일시정지: `Space`
+
+### 4-3. 결과물
+
+| 위치 | 내용 |
+| --- | --- |
+| 콘솔 | `[ALERT] ID 3: No helmet at 12.4 s ...` 경고, 종료 시 처리 프레임 수·경고 수·평균 FPS·단계별 시간 |
+| `output/captures/` | 경고가 난 순간의 화면 캡처 (작업자 박스·ID 포함) |
+| `output/events.csv` | 경고 기록 (영상, 프레임, 시간, 작업자 ID, 항목, 캡처 경로). 실행할 때마다 뒤에 이어 씀 |
+
+> `output/`은 `.gitignore`에 들어 있습니다. 커밋하지 마세요.
+
+**종료 코드**
+
+| 코드 | 의미 |
+| --- | --- |
+| `0` | 정상 종료 |
+| `1` | 알 수 없는 오류 (탐지 연속 실패, 예상하지 못한 예외) |
+| `2` | 입력 영상 오류 (`--input` 없음, 영상·카메라를 열 수 없음) |
+| `3` | 모델 오류 (모델 파일 없음·형식 오류, 이 빌드에서 쓸 수 없는 엔진) |
+| `4` | 설정 오류 (설정 파일 오류, 값 범위 오류, 잘못된 실행 옵션) |
+
+### 4-4. Visual Studio에서 실행
 
 1. 상단 시작 항목에서 `safety_app.exe` 선택
 2. 시작 항목 옆 메뉴 → **디버그 및 시작 설정** → 열리는 `launch.vs.json`의 해당 항목에 추가
    ```json
-   "args": [ "C:/videos/test.mp4" ]
+   "args": [ "--input", "C:/videos/test.mp4" ],
+   "currentDir": "${workspaceRoot}"
    ```
+   `currentDir`은 설정 파일과 모델을 저장소 루트 기준으로 찾게 합니다.
 3. 실행 (F5 또는 Ctrl+F5)
 
-**터미널에서 실행**
+> 영상 경로에는 한글·공백이 없는 것이 안전합니다.
+
+### 4-5. 테스트
 
 ```bash
-out\build\my-release\safety_app.exe C:\videos\test.mp4
+ctest --test-dir out/build/my-release --output-on-failure
 ```
 
-- 종료: `ESC` 또는 `q` 키, 창 닫기, 영상 끝
-- 종료 코드: `0` 정상, `2` 입력 영상 오류
-
-> 영상 경로에는 한글·공백이 없는 것이 안전합니다.
+모듈별 단위 테스트와 `safety_app` 종료 코드 테스트가 실행됩니다.
 
 ---
 
@@ -113,6 +181,10 @@ out\build\my-release\safety_app.exe C:\videos\test.mp4
 | 구성 단계에서 CMake 버전 오류 | Visual Studio를 업데이트해서 CMake 3.21 이상 사용 |
 | 실행 시 `opencv_world*.dll`이 없다는 오류 | 실행하는 exe와 같은 폴더에 DLL이 있는지 확인. 없으면 다시 빌드 |
 | `[ERROR] Cannot open video` | 영상 경로 확인(한글·공백 제외). exe 폴더에 `opencv_videoio_ffmpeg*.dll`이 있는지 확인 |
+| `[ERROR] Cannot read config file: configs/default.yaml` | 저장소 루트 폴더에서 실행했는지 확인. 다른 곳에서 실행하면 `--config`로 경로 지정 |
+| `[ERROR] Cannot load model: models/best.onnx` (종료 코드 3) | `models/best.onnx`를 넣었는지 확인 ([4-1](#4-1-모델-파일-준비-처음-한-번만)) |
+| `[ERROR] Engine not available in this build: ort-cpu` | ONNX Runtime 없이 빌드한 경우. `--set model.engine=opencv`로 실행 |
+| Release 빌드에서 OpenCV 함수 링크 오류 (`LNK2019`) | OpenCV에 Release 라이브러리(`opencv_world4xx.lib`, 이름 끝에 `d` 없음)가 있는지 확인. 소스에서 Debug만 빌드했다면 OpenCV 공식 배포판 경로를 `my-release`에 지정 |
 
 ---
 
@@ -123,5 +195,5 @@ OpenCV를 패키지 관리자로 설치한 경우 별도 경로 설정 없이 �
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-./build/safety_app <영상 경로>
+./build/safety_app --input <영상 경로>
 ```
