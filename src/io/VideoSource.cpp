@@ -1,9 +1,10 @@
 #include "io/VideoSource.h"
 
+#include "common/Log.h"
+
 #include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <iostream>
 
 namespace {
 const double kFallbackFps = 30.0;  // VIN-01: 파일에서 올바른 fps를 읽지 못했을 때 쓰는 값
@@ -35,7 +36,7 @@ bool VideoSource::open(const std::string& input, int start_frame, int frame_skip
     if (!parseCameraIndex(input, camera_index)) return openFile(input, start_frame, frame_skip);
 
     if (start_frame != 0 || frame_skip != 0) {
-        std::cerr << "[WARN] start_frame and frame_skip are ignored for camera input\n";
+        Log::warn() << "start_frame and frame_skip are ignored for camera input";
     }
     return openCamera(camera_index);
 }
@@ -53,8 +54,7 @@ bool VideoSource::openCamera(int index)
     // 권한이 막혀 있거나 다른 프로그램이 쓰는 중이면 열리기만 하고 프레임이 안 올 수 있어 한 장 읽어 봄
     cv::Mat frame;
     if (!opened || !readCamera(frame)) {
-        // Log.h(SYS-04)가 준비되면 교체
-        std::cerr << "[ERROR] Cannot open camera: " << index << "\n";
+        Log::error() << "Cannot open camera: " << index;
         cap_.release();
         return false;
     }
@@ -66,9 +66,8 @@ bool VideoSource::openCamera(int index)
     // 카메라는 시간 계산에 fps를 쓰지 않으므로, 모르면 임의의 값을 넣지 않고 0으로 둠
     if (!std::isfinite(fps_) || fps_ < 0.0) fps_ = 0.0;
 
-    std::cout << "[INFO] Camera: " << index << " (" << width_ << "x" << height_ << ", fps ";
-    if (fps_ > 0.0) std::cout << fps_ << ")\n";
-    else std::cout << "unknown)\n";
+    if (fps_ > 0.0) Log::info() << "Camera: " << index << " (" << width_ << "x" << height_ << ", fps " << fps_ << ")";
+    else Log::info() << "Camera: " << index << " (" << width_ << "x" << height_ << ", fps unknown)";
     return true;
 }
 
@@ -83,22 +82,21 @@ bool VideoSource::readCamera(cv::Mat& frame)
 bool VideoSource::openFile(const std::string& path, int start_frame, int frame_skip)
 {
     if (!cap_.open(path) || !cap_.isOpened()) {
-        // Log.h(SYS-04)가 준비되면 교체
-        std::cerr << "[ERROR] Cannot open video: " << path << "\n";
+        Log::error() << "Cannot open video: " << path;
         return false;
     }
 
     fps_ = cap_.get(cv::CAP_PROP_FPS);
     if (!std::isfinite(fps_) || fps_ <= 0.0) {
-        std::cerr << "[WARN] Cannot read video fps, assuming " << kFallbackFps << "\n";
+        Log::warn() << "Cannot read video fps, assuming " << kFallbackFps;
         fps_ = kFallbackFps;
     }
     frame_count_ = static_cast<int>(cap_.get(cv::CAP_PROP_FRAME_COUNT));
     width_ = static_cast<int>(cap_.get(cv::CAP_PROP_FRAME_WIDTH));
     height_ = static_cast<int>(cap_.get(cv::CAP_PROP_FRAME_HEIGHT));
 
-    std::cout << "[INFO] Video: " << path << " (" << width_ << "x" << height_ << ", " << fps_
-        << " fps, " << frame_count_ << " frames)\n";
+    Log::info() << "Video: " << path << " (" << width_ << "x" << height_ << ", " << fps_
+        << " fps, " << frame_count_ << " frames)";
 
     next_idx_ = std::max(0, start_frame);
     frame_skip_ = std::max(0, frame_skip);
@@ -136,7 +134,7 @@ bool VideoSource::nextCamera(FrameData& out)
 {
     cv::Mat frame;  // 파일과 같은 이유로 매번 새 Mat을 씀
     if (!readCamera(frame)) {
-        std::cerr << "[ERROR] Cannot read from camera\n";
+        Log::error() << "Cannot read from camera";
         return false;
     }
 

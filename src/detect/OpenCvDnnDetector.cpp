@@ -1,11 +1,11 @@
 #include "detect/OpenCvDnnDetector.h"
 
+#include "common/Log.h"
 #include "detect/Detector.h"
 
 #include <opencv2/core/utility.hpp>
 
 #include <filesystem>
-#include <iostream>
 #include <utility>
 
 namespace {
@@ -74,12 +74,11 @@ bool OpenCvDnnDetector::load(const std::string& model_path, const std::string& n
         return false;
     }
 
-    // Log.h(SYS-04)가 준비되면 교체
-    std::cout << "[INFO] Model loaded: " << model_path << "\n"
-        << "[INFO] Input shape: " << shapeText(dummy) << "\n"
-        << "[INFO] Output shape: " << actual << "\n"
-        << "[INFO] Classes: " << names.size() << "\n"
-        << "[INFO] Warm-up: " << timer.getTimeMilli() << " ms\n";
+    Log::info() << "Model loaded: " << model_path;
+    Log::info() << "Input shape: " << shapeText(dummy);
+    Log::info() << "Output shape: " << actual;
+    Log::info() << "Classes: " << names.size();
+    Log::info() << "Warm-up: " << timer.getTimeMilli() << " ms";
 
     net_ = std::move(net);
     names_ = std::move(names);

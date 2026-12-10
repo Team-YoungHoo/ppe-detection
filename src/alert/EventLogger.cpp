@@ -1,9 +1,10 @@
 #include "alert/EventLogger.h"
 
+#include "common/Log.h"
+
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 
 namespace fs = std::filesystem;
 
@@ -62,8 +63,8 @@ bool EventLogger::close()
     if (pending_.empty()) return true;
     const bool ok = flushPending();
     if (!ok) {
-        std::cerr << "[ERROR] " << pending_.size() << " alert record(s) could not be saved to "
-                  << options_.csv_path << "\n";
+        Log::error() << pending_.size() << " alert record(s) could not be saved to "
+            << options_.csv_path;
     }
     return ok;
 }
@@ -81,8 +82,8 @@ bool EventLogger::flushPending()
     std::ofstream out(path, std::ios::app | std::ios::binary);
     if (!out) {
         if (!reported_) {
-            std::cerr << "[ERROR] Cannot open alert log: " << options_.csv_path
-                      << " (records are kept in memory and saved again later)\n";
+            Log::error() << "Cannot open alert log: " << options_.csv_path
+                << " (records are kept in memory and saved again later)";
             reported_ = true;
         }
         return false;

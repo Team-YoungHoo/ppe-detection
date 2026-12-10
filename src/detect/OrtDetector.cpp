@@ -1,11 +1,12 @@
 #include "detect/OrtDetector.h"
 
+#include "common/Log.h"
+
 #include <opencv2/core/utility.hpp>
 
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <iostream>
 #include <stdexcept>
 #include <utility>
 
@@ -129,14 +130,13 @@ bool OrtDetector::load(const std::string& model_path, const std::string& names_p
         return false;
     }
 
-    // Log.h(SYS-04)가 준비되면 교체
-    std::cout << "[INFO] Model loaded: " << model_path << "\n"
-        << "[INFO] Engine: ONNX Runtime " << Ort::GetVersionString() << "\n"
-        << "[INFO] Device: " << (device_ == OrtDevice::Cuda ? "CUDA (TF32 off)" : "CPU") << "\n"
-        << "[INFO] Input shape: " << shapeText({ input_shape.begin(), input_shape.end() }) << "\n"
-        << "[INFO] Output shape: " << actual << "\n"
-        << "[INFO] Classes: " << names.size() << "\n"
-        << "[INFO] Warm-up: " << timer.getTimeMilli() << " ms\n";
+    Log::info() << "Model loaded: " << model_path;
+    Log::info() << "Engine: ONNX Runtime " << Ort::GetVersionString();
+    Log::info() << "Device: " << (device_ == OrtDevice::Cuda ? "CUDA (TF32 off)" : "CPU");
+    Log::info() << "Input shape: " << shapeText({ input_shape.begin(), input_shape.end() });
+    Log::info() << "Output shape: " << actual;
+    Log::info() << "Classes: " << names.size();
+    Log::info() << "Warm-up: " << timer.getTimeMilli() << " ms";
 
     session_ = std::move(session);
     input_name_ = std::move(input_name);

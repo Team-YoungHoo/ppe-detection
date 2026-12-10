@@ -1,18 +1,18 @@
 #include "preprocess/Letterbox.h"
 
+#include "common/Log.h"
+
 #include <opencv2/dnn.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 
 LetterboxResult letterbox(const cv::Mat& src, int size, int pad_value)
 {
     LetterboxResult out;
     if (src.empty()) {
-        // Log.h(SYS-04)가 준비되면 교체
-        std::cerr << "[WARN] Empty frame, skipped\n";
+        Log::warn() << "Empty frame, skipped";
         return out;
     }
 

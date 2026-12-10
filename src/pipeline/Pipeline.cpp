@@ -3,6 +3,7 @@
 #include "alert/AlertManager.h"
 #include "alert/CaptureWriter.h"
 #include "alert/EventLogger.h"
+#include "common/Log.h"
 #include "common/Types.h"
 #include "detect/IDetector.h"
 #include "io/VideoSource.h"
@@ -17,7 +18,6 @@
 #include <chrono>
 #include <exception>
 #include <fstream>
-#include <iostream>
 #include <vector>
 
 namespace {
@@ -77,7 +77,7 @@ int Pipeline::run()
 
     std::string option_error;
     if (!options_.judge.validate(option_error) || !options_.alert.validate(option_error)) {
-        std::cerr << "[ERROR] " << option_error << "\n";
+        Log::error() << option_error;
         return kExitConfigError;
     }
 
@@ -93,7 +93,7 @@ int Pipeline::run()
     if (!options_.track_log.empty()) {
         track_log.open(options_.track_log);
         if (track_log) track_log << "frame,id,state,x,y,w,h\n";
-        else std::cerr << "[WARN] Cannot open track log: " << options_.track_log << "\n";
+        else Log::warn() << "Cannot open track log: " << options_.track_log;
     }
 
     ViolationJudge judge(options_.judge);
@@ -101,7 +101,7 @@ int Pipeline::run()
     if (!options_.judge_log.empty()) {
         judge_log.open(options_.judge_log);
         if (judge_log) judge_log << "frame,time_sec,id,helmet,vest,helmet_state,vest_state\n";
-        else std::cerr << "[WARN] Cannot open judge log: " << options_.judge_log << "\n";
+        else Log::warn() << "Cannot open judge log: " << options_.judge_log;
     }
 
     // 경고·기록 (ALM-01~04). EventLogger는 run()이 어떻게 끝나든 소멸할 때 남은 기록을 저장함
@@ -140,9 +140,9 @@ int Pipeline::run()
             } catch (const std::exception& e) {
                 ++failed_;
                 ++consecutive_fail;
-                std::cerr << "[WARN] Detection failed at frame " << data.frame_idx << ": " << e.what() << "\n";
+                Log::warn() << "Detection failed at frame " << data.frame_idx << ": " << e.what();
                 if (consecutive_fail >= options_.max_consecutive_fail) {
-                    std::cerr << "[ERROR] Detection failed " << consecutive_fail << " frames in a row\n";
+                    Log::error() << "Detection failed " << consecutive_fail << " frames in a row";
                     exit_code = kExitUnknownError;
                     break;
                 }
@@ -184,8 +184,8 @@ int Pipeline::run()
         const std::vector<AlertEvent> accepted =
             alert_manager.update(judged.alerts, judged.tracks, data.timestamp_sec);
         for (const AlertEvent& alert : accepted) {
-            std::cout << AlertManager::message(alert) << " at " << alert.time_sec << " s (frame "
-                << alert.frame_idx << ", ratio " << alert.ratio << ")\n";
+            Log::alert() << AlertManager::message(alert) << " at " << alert.time_sec << " s (frame "
+                << alert.frame_idx << ", ratio " << alert.ratio << ")";
         }
         const auto t_alert = Clock::now();
 
@@ -245,23 +245,21 @@ int Pipeline::run()
     const auto vest_alerts = std::count_if(alerts_.begin(), alerts_.end(),
         [](const AlertEvent& a) { return a.item == "vest"; });
 
-    // Log.h(SYS-04)가 준비되면 교체
-    std::cout << "[INFO] Processed frames: " << processed_ << "\n"
-        << "[INFO] Failed frames: " << failed_ << "\n"
-        << "[INFO] Tracks: created " << created_tracks_ << ", confirmed " << confirmed_tracks_ << "\n"
-        << "[INFO] Alerts: " << alerts_.size() << " (helmet " << helmet_alerts << ", vest " << vest_alerts << ")\n";
+    Log::info() << "Processed frames: " << processed_;
+    Log::info() << "Failed frames: " << failed_;
+    Log::info() << "Tracks: created " << created_tracks_ << ", confirmed " << confirmed_tracks_;
+    Log::info() << "Alerts: " << alerts_.size() << " (helmet " << helmet_alerts << ", vest " << vest_alerts << ")";
     if (!alerts_.empty()) {
-        std::cout << "[INFO] Alert records: " << options_.alert.csv_path << ", captures: "
-            << options_.alert.capture_dir << "\n";
+        Log::info() << "Alert records: " << options_.alert.csv_path << ", captures: " << options_.alert.capture_dir;
     }
-    std::cout << "[INFO] Average FPS: " << (total_sec > 0.0 ? processed_ / total_sec : 0.0) << "\n"
-        << "[INFO] Stage time (median ms): read " << medianMs(read_ms)
+    Log::info() << "Average FPS: " << (total_sec > 0.0 ? processed_ / total_sec : 0.0);
+    Log::info() << "Stage time (median ms): read " << medianMs(read_ms)
         << ", preprocess " << medianMs(preprocess_ms)
         << ", detect " << medianMs(detect_ms)
         << ", track " << medianMs(track_ms)
         << ", judge " << medianMs(judge_ms)
         << ", alert " << medianMs(alert_ms)
-        << ", display " << medianMs(display_ms) << "\n";
-    if (!alerts_.empty()) std::cout << "[INFO] Capture time (max ms): " << capture_max_ms << "\n";
+        << ", display " << medianMs(display_ms);
+    if (!alerts_.empty()) Log::info() << "Capture time (max ms): " << capture_max_ms;
     return exit_code;
 }

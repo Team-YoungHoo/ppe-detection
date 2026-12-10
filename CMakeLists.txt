@@ -97,6 +97,10 @@ target_link_libraries(test_config PRIVATE ppe_core)
 # 저장소의 configs/default.yaml을 읽어 코드 기본값과 비교함
 target_compile_definitions(test_config PRIVATE PPE_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME config COMMAND test_config)
+# SYS-04 safety_app 종료 코드 (실행 옵션·설정·모델 오류)
+add_test(NAME exit_codes
+  COMMAND ${CMAKE_COMMAND} -DAPP=$<TARGET_FILE:safety_app> -DSRC=${CMAKE_SOURCE_DIR}
+          -P ${CMAKE_SOURCE_DIR}/tests/test_exit_codes.cmake)
 # 실제 모델과 이미지가 필요한 비교·속도 측정 도구라 add_test에는 넣지 않음
 add_executable(test_detector_compare tests/test_detector_compare.cpp)
 target_link_libraries(test_detector_compare PRIVATE ppe_core)
@@ -127,6 +131,11 @@ if(ONNXRUNTIME_ROOT)
   add_executable(test_ort_detector tests/test_ort_detector.cpp)
   target_link_libraries(test_ort_detector PRIVATE ppe_ort)
   add_test(NAME ort_detector COMMAND test_ort_detector)
+
+  # 실행 프로그램에서 model.engine: ort-cpu / ort-cuda를 쓸 수 있게 함
+  target_link_libraries(safety_app PRIVATE ppe_ort)
+  target_compile_definitions(safety_app PRIVATE PPE_WITH_ORT)
+  add_dependencies(safety_app test_ort_detector)
 
   # 파이프라인 실제 실행 테스트에서도 ONNX Runtime 엔진을 고를 수 있게 함
   target_link_libraries(test_pipeline PRIVATE ppe_ort)
