@@ -87,11 +87,24 @@ DLL은 빌드할 때 자동으로 복사되므로 `PATH` 설정이 필요 없습
 
 | 파일 | 내용 | git |
 | --- | --- | --- |
-| `models/best.onnx` | 학습한 탐지 모델 | **포함 안 됨** (용량이 커서 `.gitignore`) |
+| `models/best.onnx` | 학습한 탐지 모델 | **포함 안 됨** (용량이 커서 `.gitignore`, 릴리스에서 받음) |
 | `models/classes.txt` | 클래스 이름 5개 (순서 변경 금지) | 포함 |
 | `models/model.yaml` | 모델 입력 크기·전처리 정보 | 포함 |
 
-`best.onnx`는 팀 공유 드라이브에서 받아 `models/`에 넣거나, `train/export_onnx.py`로 직접 만듭니다.
+`best.onnx`는 GitHub 릴리스 [`v1.0-model`](https://github.com/Team-YoungHoo/ppe-detection/releases/tag/v1.0-model)에서 받아 `models/`에 넣습니다.
+저장소 루트에서 아래 명령으로 바로 받을 수도 있습니다 (PowerShell).
+
+```powershell
+Invoke-WebRequest https://github.com/Team-YoungHoo/ppe-detection/releases/download/v1.0-model/best.onnx -OutFile models/best.onnx
+```
+
+받은 파일이 맞는지는 SHA-256 해시를 릴리스 설명에 적힌 값과 비교해 확인합니다.
+
+```powershell
+Get-FileHash models/best.onnx -Algorithm SHA256
+```
+
+학습 원본 가중치 `best.pt`도 같은 릴리스에 있습니다. `train/export_onnx.py`로 `best.onnx`를 직접 만들 수도 있습니다.
 다른 위치의 모델을 쓰려면 실행할 때 `--model <경로>`로 지정합니다.
 
 ### 4-2. 터미널에서 실행
