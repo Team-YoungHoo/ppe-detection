@@ -171,6 +171,15 @@ void testErrors()
 
     r = loadText("section.yaml", kHeader + kRequired + "judge: 3\n");
     check(!r.ok && contains(r.error, "judge"), "judge section is not a map: invalid");
+
+    r = loadText("conf.yaml", kHeader + kRequired + "detect:\n  conf_no_helmet: 1.5\n");
+    check(!r.ok && contains(r.error, "detect.conf"), "detect.conf_no_helmet 1.5: rejected");
+
+    r = loadText("nms.yaml", kHeader + kRequired + "detect:\n  nms_iou: -0.1\n");
+    check(!r.ok && contains(r.error, "detect.nms_iou"), "detect.nms_iou -0.1: rejected");
+
+    r = loadText("conf_type.yaml", kHeader + kRequired + "detect:\n  conf_person: high\n");
+    check(!r.ok && contains(r.error, "detect.conf_person"), "detect.conf_person not a number: invalid");
 }
 
 // 5. 값 읽기: 색, 참·거짓, 숫자로 쓴 카메라 번호
@@ -188,6 +197,16 @@ void testValues()
     check(r.config.pipeline.judge.enter_ratio == 0.8, "double 0.8");
     check(r.config.pipeline.judge.min_person_h == 60.0f, "float written as int 60");
     check(r.config.pipeline.render.color_ok == cv::Scalar(1, 2, 3), "color [1, 2, 3] -> BGR (1, 2, 3)");
+
+    // DET-03, DET-04. 쓰지 않은 클래스는 기본값, 순서는 classes.txt와 같음
+    const Result d = loadText("detect.yaml", kHeader + kRequired +
+        "detect:\n  conf_helmet: 0.3\n  conf_no_helmet: 0.4\n  conf_no_vest: 0\n  nms_iou: 0.5\n");
+    check(d.ok, "detect: loads (" + d.error + ")");
+    const std::vector<float> expected_conf = { kDefaultConfThreshold, 0.3f, kDefaultConfThreshold, 0.4f, 0.0f };
+    check(d.config.detect.confThresholds() == expected_conf,
+        "detect: thresholds in class order (person, helmet, vest, no-helmet, no-vest)");
+    check(d.config.detect.nms_iou == 0.5f, "detect.nms_iou 0.5");
+    check(d.warnings.empty(), "detect section: no warnings");
 }
 
 // 6. 모르는 키·섹션은 경고 후 무시, Python 섹션은 경고 없음
@@ -239,6 +258,15 @@ void testOverride()
     check(Config::validate(valid, error), "validate: valid config passes (" + error + ")");
     check(Config::applyOverride(valid, "judge.enter_ratio", "1.5", error) && !Config::validate(valid, error),
         "override enter_ratio=1.5: validate fails");
+
+    AppConfig detect;
+    detect.model = { "a", "b", "c", "opencv" };
+    detect.pipeline.input = "0";
+    check(Config::applyOverride(detect, "detect.conf_no_vest", "0.35", error)
+        && detect.detect.conf_no_vest == 0.35f && Config::validate(detect, error),
+        "override detect.conf_no_vest=0.35");
+    check(Config::applyOverride(detect, "detect.nms_iou", "1.2", error) && !Config::validate(detect, error)
+        && contains(error, "detect.nms_iou"), "override detect.nms_iou=1.2: validate fails");
 }
 
 // 8. 설정값 출력 (실험 재현용)

@@ -34,6 +34,8 @@ expect_exit("config file not found" 4 --input 0 --config configs/none.yaml)
 expect_exit("unknown config key" 4 --input 0 --set judge.foo=1)
 expect_exit("value out of range" 4 --input 0 --set judge.enter_ratio=1.5)
 expect_exit("unknown engine" 4 --input 0 --set model.engine=tensorrt)
+expect_exit("confidence threshold out of range" 4 --input 0 --set detect.conf_no_helmet=1.5)
+expect_exit("NMS IoU out of range" 4 --input 0 --set detect.nms_iou=-0.1)
 expect_exit("model file not found" 3 --input 0 --no-display --model models/none.onnx)
 expect_exit("model.yaml not found" 3 --input 0 --no-display --set model.meta=models/none.yaml)
 

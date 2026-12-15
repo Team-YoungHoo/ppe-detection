@@ -189,6 +189,12 @@ int run(int argc, char** argv)
         Log::error() << error;
         return kExitModelError;
     }
+    // 탐지 임계값 (DET-03, DET-04). 값 범위는 설정을 읽을 때 검사했고, 여기서는 모델의 클래스 수와 맞는지 확인함
+    if (!detector->setConfThresholds(config.detect.confThresholds(), error)
+        || !detector->setNmsIou(config.detect.nms_iou, error)) {
+        Log::error() << error << " (detect.* in " << cli.config << ")";
+        return kExitConfigError;
+    }
 
     // 4. 파이프라인 실행 (SYS-05). 영상을 열지 못하면 2, 설정 오류면 4를 반환함
     PipelineOptions options = config.pipeline;

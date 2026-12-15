@@ -3,6 +3,7 @@
 // configs/default.yaml을 cv::FileStorage로 읽어 각 모듈의 Options 구조체를 채움
 //   input.*    -> PipelineOptions.input
 //   model.*    -> ModelConfig (모델 파일 경로, 추론 엔진)
+//   detect.*   -> DetectConfig (클래스별 신뢰도 임계값, NMS IoU). 모델을 불러온 뒤 IDetector에 넘김
 //   pipeline.* -> PipelineOptions (max_consecutive_fail)
 //   track.*    -> TrackerOptions
 //   judge.*    -> JudgeOptions
@@ -15,6 +16,7 @@
 
 #pragma once
 
+#include "detect/Detector.h"
 #include "pipeline/Pipeline.h"
 
 #include <string>
@@ -27,8 +29,25 @@ struct ModelConfig {
     std::string engine = "opencv";  // model.engine: opencv, ort-cpu, ort-cuda
 };
 
+// DET-03, DET-04. 기본값은 Detector.h의 시작용 값과 같음 (최종값은 검증 영상 실험으로 정함)
+struct DetectConfig {
+    float conf_person = kDefaultConfThreshold;     // detect.conf_person
+    float conf_helmet = kDefaultConfThreshold;     // detect.conf_helmet
+    float conf_vest = kDefaultConfThreshold;       // detect.conf_vest
+    float conf_no_helmet = kDefaultConfThreshold;  // detect.conf_no_helmet
+    float conf_no_vest = kDefaultConfThreshold;    // detect.conf_no_vest
+    float nms_iou = kDefaultNmsIou;                // detect.nms_iou
+
+    // IDetector::setConfThresholds()에 넘길 순서 (= classes.txt 순서: person, helmet, vest, no-helmet, no-vest)
+    std::vector<float> confThresholds() const
+    {
+        return { conf_person, conf_helmet, conf_vest, conf_no_helmet, conf_no_vest };
+    }
+};
+
 struct AppConfig {
     ModelConfig model;
+    DetectConfig detect;
     PipelineOptions pipeline;  // input, max_consecutive_fail, track, judge, alert, render
 };
 
