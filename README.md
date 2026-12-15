@@ -119,7 +119,6 @@ out\build\my-release\safety_app.exe --input C:\videos\test.mp4 --no-display --ou
 | `--debug-draw` | 탐지 박스 원본과 FPS를 화면에 표시 (점검용) |
 | `--set <키>=<값>` | 설정값 하나를 바꿔서 실행. 예) `--set judge.enter_ratio=0.8` |
 | `--track-log <csv>`, `--judge-log <csv>` | 프레임별 추적·판단 결과 저장 (점검용) |
-| `--benchmark` | 처리 속도 측정 (EVL-02에서 연결 예정) |
 | `--help` | 사용법 출력 |
 
 - 설정값은 `configs/default.yaml`에서 바꿉니다. 실행할 때 쓴 최종 설정값은 시작할 때 로그에 모두 출력됩니다.
