@@ -43,9 +43,6 @@ eval:
   iou_thr: 0.5                         # mAP@0.5. 0.50~0.95 사이 0.05 단위만 가능
   target_map: 0.80                     # 목표 mAP@0.5 (NFR-01)
   focus_classes: [no-helmet, no-vest]  # recall을 따로 확인할 미착용 클래스
-  # 작업자 단위 경고 정확도 평가 (EVL-03, train/eval_alerts.py). 일치 기준은 제안값이며 팀 합의 필요
-  match_iou: 0.3                       # 경고 시점 작업자 박스와 정답 박스의 IoU가 이 값 이상이면 같은 작업자
-  time_margin_sec: 2.0                 # 정답 구간이 끝난 뒤 이 시간(초)까지 뜬 경고도 일치로 봄
   output: runs/eval                    # 결과 표(results.csv, results.md)와 그래프 위치 (git 제외)
 
 compare:
