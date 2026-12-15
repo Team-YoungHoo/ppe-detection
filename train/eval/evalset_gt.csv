@@ -1,0 +1,7 @@
+video_file,item,start_sec,end_sec,x1,y1,x2,y2
+evalB.mp4,helmet,20.800,41.533,265,115,430,479
+evalB.mp4,vest,57.133,89.533,240,100,410,479
+evalB.mp4,helmet,100.467,133.667,195,105,360,479
+evalB.mp4,vest,111.200,145.000,200,110,370,479
+evalC.mp4,helmet,18.267,37.000,385,120,550,479
+evalC.mp4,vest,54.267,77.733,410,125,555,479
