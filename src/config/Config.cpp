@@ -32,6 +32,13 @@ const Field kFields[] = {
     PPE_FIELD("model.meta", String, true, model.meta),
     PPE_FIELD("model.engine", String, true, model.engine),
 
+    PPE_FIELD("detect.conf_person", Float, false, detect.conf_person),
+    PPE_FIELD("detect.conf_helmet", Float, false, detect.conf_helmet),
+    PPE_FIELD("detect.conf_vest", Float, false, detect.conf_vest),
+    PPE_FIELD("detect.conf_no_helmet", Float, false, detect.conf_no_helmet),
+    PPE_FIELD("detect.conf_no_vest", Float, false, detect.conf_no_vest),
+    PPE_FIELD("detect.nms_iou", Float, false, detect.nms_iou),
+
     PPE_FIELD("pipeline.max_consecutive_fail", Int, false, pipeline.max_consecutive_fail),
 
     PPE_FIELD("track.start_id", Int, false, pipeline.track.start_id),
@@ -79,7 +86,7 @@ const Field kFields[] = {
 #undef PPE_FIELD
 
 // C++ 프로그램이 읽는 섹션. 이 안의 알 수 없는 키는 경고함
-const char* const kCppSections[] = { "input", "model", "pipeline", "track", "judge", "alert", "ui" };
+const char* const kCppSections[] = { "input", "model", "detect", "pipeline", "track", "judge", "alert", "ui" };
 // Python 스크립트가 읽는 섹션. 경고 없이 건너뜀
 const char* const kPythonSections[] = { "train", "eval", "compare" };
 
@@ -337,6 +344,7 @@ bool load(const std::string& path, AppConfig& out, std::string& error, std::vect
 bool validate(const AppConfig& config, std::string& error)
 {
     const ModelConfig& m = config.model;
+    const DetectConfig& d = config.detect;
     const PipelineOptions& p = config.pipeline;
     const TrackerOptions& t = p.track;
     const RenderOptions& r = p.render;
@@ -345,6 +353,11 @@ bool validate(const AppConfig& config, std::string& error)
         error = "model.engine must be opencv, ort-cpu or ort-cuda";
     } else if (m.onnx.empty() || m.classes.empty() || m.meta.empty() || p.input.empty()) {
         error = "input.path, model.onnx, model.classes and model.meta must not be empty";
+    } else if (!isValidConfThresholds(d.confThresholds(), static_cast<int>(d.confThresholds().size()))) {
+        // 클래스 수가 모델과 맞는지는 모델을 불러온 뒤 setConfThresholds()가 확인함
+        error = "detect.conf_* must be in [0, 1]";
+    } else if (!isValidNmsIou(d.nms_iou)) {
+        error = "detect.nms_iou must be in [0, 1]";
     } else if (p.max_consecutive_fail < 1) {
         error = "pipeline.max_consecutive_fail must be 1 or more";
     } else if (t.start_id < 0) {

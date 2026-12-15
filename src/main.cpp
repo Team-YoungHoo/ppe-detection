@@ -44,7 +44,6 @@ void printUsage(std::ostream& out)
         << "  --output <dir>        folder for alert captures and events.csv (default: output)\n"
         << "  --no-display          run without the monitor window\n"
         << "  --debug-draw          draw raw detections and FPS\n"
-        << "  --benchmark           measure processing speed (EVL-02, not implemented yet)\n"
         << "  --track-log <csv>     save tracks of every frame\n"
         << "  --judge-log <csv>     save wear judgement of every frame\n"
         << "  --set <key>=<value>   override one config value, e.g. --set judge.enter_ratio=0.8\n"
@@ -61,7 +60,6 @@ struct CliOptions {
     std::string output;
     bool no_display = false;
     bool debug_draw = false;
-    bool benchmark = false;
     bool help = false;
     std::string track_log;
     std::string judge_log;
@@ -86,7 +84,6 @@ bool parseArgs(int argc, char** argv, CliOptions& cli, std::string& error)
         if (arg == "--help" || arg == "-h") cli.help = true;
         else if (arg == "--no-display") cli.no_display = true;
         else if (arg == "--debug-draw") cli.debug_draw = true;
-        else if (arg == "--benchmark") cli.benchmark = true;
         else if (arg == "--input") { if (!value(cli.input)) return false; }
         else if (arg == "--config") { if (!value(cli.config)) return false; }
         else if (arg == "--model") { if (!value(cli.model)) return false; }
@@ -174,7 +171,6 @@ int run(int argc, char** argv)
     // 실험 재현용으로 최종 설정값을 한 번 남김
     Log::info() << "Config: " << cli.config;
     for (const std::string& line : Config::describe(config)) Log::info() << "  " << line;
-    if (cli.benchmark) Log::warn() << "--benchmark is not implemented yet (EVL-02), running normally";
 
     // 3. 모델 로드 (DET-01, DET-05, DET-07)
     const auto detector = makeDetector(config.model.engine);
@@ -188,6 +184,12 @@ int run(int argc, char** argv)
         || !detector->load(config.model.onnx, config.model.classes, meta, error)) {
         Log::error() << error;
         return kExitModelError;
+    }
+    // 탐지 임계값 (DET-03, DET-04). 값 범위는 설정을 읽을 때 검사했고, 여기서는 모델의 클래스 수와 맞는지 확인함
+    if (!detector->setConfThresholds(config.detect.confThresholds(), error)
+        || !detector->setNmsIou(config.detect.nms_iou, error)) {
+        Log::error() << error << " (detect.* in " << cli.config << ")";
+        return kExitConfigError;
     }
 
     // 4. 파이프라인 실행 (SYS-05). 영상을 열지 못하면 2, 설정 오류면 4를 반환함

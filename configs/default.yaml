@@ -66,6 +66,15 @@ model:
   # 추론 엔진은 opencv, ort-cpu, ort-cuda 중 하나 (ort-*는 ONNX Runtime을 넣고 빌드한 경우만)
   engine: opencv
 
+detect:
+  # 탐지 후처리 (DET-03, DET-04). 기본값은 src/detect/Detector.h의 시작용 값과 같습니다. 최종값은 검증 영상 실험으로 정합니다.
+  conf_person: 0.25      # 클래스별 신뢰도 임계값 (0~1). 점수가 이보다 낮은 후보는 버립니다
+  conf_helmet: 0.25
+  conf_vest: 0.25
+  conf_no_helmet: 0.25
+  conf_no_vest: 0.25
+  nms_iou: 0.45          # 같은 클래스 박스끼리 IoU가 이보다 크면 점수가 낮은 쪽을 지웁니다 (0~1)
+
 pipeline:
   # 메인 루프 (SYS-05). 기본값은 src/pipeline/Pipeline.h의 PipelineOptions와 같습니다.
   max_consecutive_fail: 30   # 탐지가 이 횟수만큼 연속으로 실패하면 종료 코드 1로 끝냅니다
